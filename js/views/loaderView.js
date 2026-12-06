@@ -1,4 +1,4 @@
-import { calculatePlateLoad, renderBarbellSVG } from '../logic/plates.js';
+import { calculatePlateLoad, formatPlateLoadHtml, renderBarbellSVG } from '../logic/plates.js';
 
 export function renderLoaderView(container, store) {
   const s = store.state;
@@ -9,7 +9,7 @@ export function renderLoaderView(container, store) {
   if (!active) {
     container.innerHTML = `
       <div class="loader-screen empty-loader">
-        <h1>Ingen flere løft i Gruppe 0${s.currentGroup} (${s.currentDiscipline})</h1>
+        <h1>Ingen flere løft i G${s.currentGroup} (${s.currentDiscipline})</h1>
       </div>
     `;
     return;
@@ -17,7 +17,11 @@ export function renderLoaderView(container, store) {
 
   const load = calculatePlateLoad(active.weight, s.settings);
   const nextLoad = next ? calculatePlateLoad(next.weight, s.settings) : null;
+  const showRack = s.currentDiscipline !== 'DL';
   const rackHeight = s.currentDiscipline === 'SQ' ? active.lifter.rackSQ : (s.currentDiscipline === 'BP' ? active.lifter.rackBP : '');
+  const nextRack = next
+    ? (s.currentDiscipline === 'SQ' ? next.lifter.rackSQ : (s.currentDiscipline === 'BP' ? next.lifter.rackBP : ''))
+    : '';
 
   container.innerHTML = `
     <div class="loader-screen">
@@ -26,22 +30,21 @@ export function renderLoaderView(container, store) {
           <div class="loader-disc-badge">${s.currentDiscipline === 'SQ' ? 'SQUAT' : (s.currentDiscipline === 'BP' ? 'BÆNKPRES' : 'DØDLØFT')} • Forsøg ${active.attemptNumber}</div>
           <h1 class="loader-lifter-name">${active.lifter.name}</h1>
         </div>
-        <div class="loader-rack-box">
-          <span class="rack-label">Rack / Højde</span>
-          <span class="rack-val">${rackHeight || '—'}</span>
-        </div>
+        ${showRack ? `
+          <div class="loader-rack-box">
+            <span class="rack-label">Rack-højde</span>
+            <span class="rack-val">${rackHeight || '—'}</span>
+          </div>
+        ` : ''}
       </div>
 
       <div class="loader-main-grid">
         <div class="loader-weight-panel">
-          <div class="loader-huge-kg">${active.weight.toFixed(1)} <span>kg</span></div>
-          <div class="loader-formula-text">${load.groupedText} <span class="muted">(pr. side)</span></div>
-          ${!load.valid ? `<div class="warning-banner">Bemærk: Rest på ${load.remainder.toFixed(2)} kg kan ikke rammes med valgte skiver!</div>` : ''}
-          <div class="loader-actions">
-            <button class="btn ${s.barLoaded ? 'btn-good' : 'btn-primary'} btn-xl" id="loader-ready-btn">
-              ${s.barLoaded ? '✓ STANGEN ER MELDT KLAR' : '🔔 MELD STANG KLAR'}
-            </button>
+          <div class="loader-huge-kg">${String(active.weight.toFixed(1)).replace('.', ',')} <span>kg</span></div>
+          <div class="loader-formula-display">
+            ${formatPlateLoadHtml(load, { showPerSide: true })}
           </div>
+          ${!load.valid ? `<div class="warning-banner">Bemærk: Rest på ${load.remainder.toFixed(2).replace('.', ',')} kg kan ikke rammes med valgte skiver!</div>` : ''}
         </div>
 
         <div class="loader-diagram-panel">
@@ -51,14 +54,26 @@ export function renderLoaderView(container, store) {
 
       ${next ? `
         <div class="loader-next-preview">
-          <span>Næste løfter: <strong>${next.lifter.name}</strong> — <strong>${next.weight.toFixed(1)} kg</strong> (${nextLoad.groupedText})</span>
-          ${s.currentDiscipline !== 'DL' ? `<span>Rack: <strong>${(s.currentDiscipline === 'SQ' ? next.lifter.rackSQ : next.lifter.rackBP) || '—'}</strong></span>` : ''}
+          <div class="loader-next-lines">
+            <div class="loader-next-line1">
+              <span class="next-label">Næste løfter:</span>
+              <strong class="next-lifter-name">${next.lifter.name}</strong>
+            </div>
+            <div class="loader-next-line2">
+              <strong class="next-total-kg">${String(next.weight.toFixed(1)).replace('.', ',')} kg</strong>
+              <span class="next-sep">—</span>
+              <span class="next-plates-formula">${formatPlateLoadHtml(nextLoad, { showPerSide: true })}</span>
+            </div>
+          </div>
+
+          ${showRack ? `
+            <div class="loader-next-rack-box">
+              <span class="next-rack-label">Rack</span>
+              <span class="next-rack-val">${nextRack || '—'}</span>
+            </div>
+          ` : ''}
         </div>
       ` : ''}
     </div>
   `;
-
-  container.querySelector('#loader-ready-btn').addEventListener('click', () => {
-    store.setBarLoaded();
-  });
 }

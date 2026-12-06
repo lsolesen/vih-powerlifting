@@ -3,13 +3,14 @@ import { getNextAttemptOptions } from '../logic/order.js';
 export function renderSimplifiedView(container, store) {
   const s = store.state;
   const active = store.getCurrentAttempt();
+  const unchosen = store.getUnchosenAttemptsForGroup(s.currentGroup, s.currentDiscipline);
   const timerSec = s.liftTimerEnd ? Math.max(0, Math.ceil((s.liftTimerEnd - Date.now()) / 1000)) : null;
   const latestNext = s.nextAttemptQueue[s.nextAttemptQueue.length - 1] || null;
 
   container.innerHTML = `
     <div class="simplified-screen">
       <div class="card simp-main-card">
-        <div class="muted">Gruppe 0${s.currentGroup} • ${s.currentDiscipline}</div>
+        <div class="muted">G${s.currentGroup} • ${s.currentDiscipline}</div>
         ${active ? `
           <h1 class="simp-name">${active.lifter.name}</h1>
           <div class="simp-weight">${active.weight.toFixed(1)} kg <span class="muted">(${active.attemptNumber}. forsøg)</span></div>
@@ -25,14 +26,17 @@ export function renderSimplifiedView(container, store) {
             <button class="btn btn-primary btn-lg" id="simp-bar">Bar loaded</button>
             <button class="btn btn-outline btn-lg" id="simp-reset">Reset</button>
           </div>
-        ` : `<h2>Ingen flere løft i denne gruppe/disciplin</h2>`}
+        ` : unchosen.length > 0 ? `
+          <h2>Afventer valg af næste vægt (${unchosen.length})…</h2>
+        ` : `<h2>Ingen flere løft i G${s.currentGroup} (${s.currentDiscipline})</h2>`}
       </div>
 
       ${latestNext ? (() => {
         const { options, minNext } = getNextAttemptOptions(latestNext.lastWeight, latestNext.lastOutcome);
+        const selLabel = latestNext.selectedWeight ? `${latestNext.selectedWeight} kg ✓` : 'Vælg vægt…';
         return `
           <div class="card simp-next-card">
-            <h2>${latestNext.lot} &nbsp; ${latestNext.lifterName} <span class="muted">(${latestNext.discipline}${latestNext.nextRound + 1}: ${latestNext.selectedWeight} kg)</span></h2>
+            <h2>${latestNext.lot} &nbsp; ${latestNext.lifterName} <span class="muted">(${latestNext.discipline}${latestNext.nextRound + 1}: ${selLabel})</span></h2>
             <div class="weight-buttons-row center-row">
               ${options.map(w => `
                 <button class="btn ${latestNext.selectedWeight === w && latestNext.confirmed ? 'btn-good' : 'btn-outline'}"

@@ -3,11 +3,20 @@ const LEGACY_KEY_V2 = 'vih_powerlifting_state_v2';
 const CHANNEL_NAME = 'vih_powerlifting_channel_v3';
 
 export class RealtimeSync {
-  constructor(onRemoteUpdate) {
+  constructor(onRemoteUpdate, onStatusChange = null) {
     this.onRemoteUpdate = onRemoteUpdate;
+    this.onStatusChange = onStatusChange;
     this.channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
     this.eventSource = null;
     this.cloudDebounceTimer = null;
+
+    this.connectionStatus = {
+      state: 'off', // 'off' | 'connecting' | 'online' | 'error'
+      latencyMs: null,
+      message: 'Cloud Sync er slået fra — kører lokalt.',
+      lastSyncedAt: null,
+      roomCode: ''
+    };
 
     if (this.channel) {
       this.channel.onmessage = (ev) => {
@@ -26,6 +35,19 @@ export class RealtimeSync {
         } catch (_) {}
       }
     });
+  }
+
+  setStatus(patch) {
+    const prevState = this.connectionStatus.state;
+    const prevMsg = this.connectionStatus.message;
+    const prevLat = this.connectionStatus.latencyMs;
+    this.connectionStatus = { ...this.connectionStatus, ...patch };
+    if (
+      this.onStatusChange &&
+      (prevState !== this.connectionStatus.state || prevMsg !== this.connectionStatus.message || prevLat !== this.connectionStatus.latencyMs)
+    ) {
+      this.onStatusChange(this.connectionStatus);
+    }
   }
 
   loadLocalMulti() {
@@ -93,13 +115,23 @@ export class RealtimeSync {
   async testConnection(cloud) {
     const rawUrl = (cloud?.databaseUrl || '').trim();
     if (!rawUrl) {
-      return { ok: false, message: 'Mangler Firebase Realtime Database URL.' };
+      const msg = 'Mangler Firebase Realtime Database URL.';
+      if (cloud?.enabled) this.setStatus({ state: 'error', latencyMs: null, message: msg });
+      return { ok: false, message: msg };
     }
     if (!rawUrl.startsWith('https://')) {
-      return { ok: false, message: 'URL skal starte med https:// (fx https://dit-projekt.europe-west1.firebasedatabase.app).' };
+      const msg = 'URL skal starte med https:// (fx https://dit-projekt.europe-west1.firebasedatabase.app).';
+      if (cloud?.enabled) this.setStatus({ state: 'error', latencyMs: null, message: msg });
+      return { ok: false, message: msg };
     }
     if (rawUrl.includes('console.firebase.google.com')) {
-      return { ok: false, message: 'Du har indsat linket til Firebase-konsollen. Kopiér i stedet selve databasens URL (slutter på .firebasedatabase.app eller .firebaseio.com).' };
+      const msg = 'Du har indsat linket til Firebase-konsollen. Kopiér i stedet selve databasens URL (slutter på .firebasedatabase.app eller .firebaseio.com).';
+      if (cloud?.enabled) this.setStatus({ state: 'error', latencyMs: null, message: msg });
+      return { ok: false, message: msg };
+    }
+
+    if (cloud?.enabled) {
+      this.setStatus({ state: 'connecting', message: 'Tester forbindelse til Firebase…', roomCode: cloud.roomCode || 'vih-default' });
     }
 
     const endpoint = this.getFirebaseEndpoint(cloud, '/_connectionTest');
@@ -114,59 +146,95 @@ export class RealtimeSync {
       });
 
       if (!putRes.ok) {
+        let msg = `Firebase svarede med fejl (${putRes.status} ${putRes.statusText}).`;
         if (putRes.status === 401 || putRes.status === 403) {
-          return {
-            ok: false,
-            message: `Adgang nægtet (${putRes.status}): Tjek at din Sikkerheds-token (Database secret) er korrekt.`
-          };
+          msg = `Adgang nægtet (${putRes.status}): Tjek at din Sikkerheds-token (Database secret) er korrekt.`;
+        } else if (putRes.status === 404) {
+          msg = 'Database ikke fundet (404): Tjek at din Database URL er kopieret rigtigt.';
         }
-        if (putRes.status === 404) {
-          return {
-            ok: false,
-            message: 'Database ikke fundet (404): Tjek at din Database URL er kopieret rigtigt.'
-          };
-        }
-        return {
-          ok: false,
-          message: `Firebase svarede med fejl (${putRes.status} ${putRes.statusText}).`
-        };
+        if (cloud?.enabled) this.setStatus({ state: 'error', latencyMs: null, message: msg });
+        return { ok: false, message: msg };
       }
 
       const getRes = await fetch(endpoint);
       if (!getRes.ok) {
-        return { ok: false, message: `Kunne skrive, men ikke læse (${getRes.status}).` };
+        const msg = `Kunne skrive, men ikke læse (${getRes.status}).`;
+        if (cloud?.enabled) this.setStatus({ state: 'error', latencyMs: null, message: msg });
+        return { ok: false, message: msg };
       }
 
       const data = await getRes.json();
       const ms = Math.round(performance.now() - started);
       if (data && data.ping === probeValue.ping) {
-        return {
-          ok: true,
-          latencyMs: ms,
-          message: `Hul igennem! Forbundet til Firebase (Rum: ${cloud.roomCode || 'vih-default'} • svar på ${ms} ms).`
-        };
+        const okMsg = `Hul igennem! Live synkronisering aktiv (Rum: ${cloud.roomCode || 'vih-default'}).`;
+        if (cloud?.enabled) {
+          this.setStatus({
+            state: 'online',
+            latencyMs: ms,
+            message: okMsg,
+            lastSyncedAt: Date.now(),
+            roomCode: cloud.roomCode || 'vih-default'
+          });
+        }
+        return { ok: true, latencyMs: ms, message: okMsg };
       }
-      return { ok: false, message: 'Uventet svar fra databasen — tjek URL.' };
+      const fallbackMsg = 'Uventet svar fra databasen — tjek URL.';
+      if (cloud?.enabled) this.setStatus({ state: 'error', latencyMs: null, message: fallbackMsg });
+      return { ok: false, message: fallbackMsg };
     } catch (_) {
-      return {
-        ok: false,
-        message: 'Kunne ikke kontakte Firebase. Tjek internetforbindelsen og at Database URL er stavet rigtigt.'
-      };
+      const netMsg = 'Kunne ikke kontakte Firebase. Tjek internetforbindelsen og at Database URL er stavet rigtigt.';
+      if (cloud?.enabled) this.setStatus({ state: 'error', latencyMs: null, message: netMsg });
+      return { ok: false, message: netMsg };
     }
   }
 
   connectFirebase(cloud) {
-    this.disconnectFirebase();
-    if (!cloud?.enabled || !cloud?.databaseUrl) return;
+    this.disconnectFirebase(false);
+    if (!cloud?.enabled || !cloud?.databaseUrl) {
+      this.setStatus({
+        state: 'off',
+        latencyMs: null,
+        message: 'Cloud Sync er slået fra — kører kun lokalt i denne browser.',
+        roomCode: cloud?.roomCode || ''
+      });
+      return;
+    }
+
+    this.setStatus({
+      state: 'connecting',
+      message: 'Forbinder til Firebase Realtime Database…',
+      roomCode: cloud.roomCode || 'vih-default'
+    });
 
     try {
       const url = this.getFirebaseEndpoint(cloud);
       this.eventSource = new EventSource(url);
 
+      this.eventSource.onopen = () => {
+        this.setStatus({
+          state: 'online',
+          message: `Hul igennem! Forbundet til rum "${cloud.roomCode || 'vih-default'}".`,
+          lastSyncedAt: Date.now(),
+          roomCode: cloud.roomCode || 'vih-default'
+        });
+      };
+
+      this.eventSource.onerror = () => {
+        // Hvis EventSource lukkes helt ned pga. auth/URL fejl, vis fejlstatus
+        if (!this.eventSource || this.eventSource.readyState === EventSource.CLOSED) {
+          this.setStatus({
+            state: 'error',
+            latencyMs: null,
+            message: 'Forbindelsen til Firebase blev afbrudt eller afvist. Tjek URL og token.'
+          });
+        }
+      };
+
       const handleEvent = (ev) => {
         try {
           const payload = JSON.parse(ev.data);
           if (!payload) return;
+          this.setStatus({ state: 'online', lastSyncedAt: Date.now() });
           if (payload.path === '/') {
             if (payload.data !== null) {
               this.onRemoteUpdate(payload.data, 'firebase-full');
@@ -179,29 +247,62 @@ export class RealtimeSync {
 
       this.eventSource.addEventListener('put', handleEvent);
       this.eventSource.addEventListener('patch', handleEvent);
+
+      // Verificér også skriveadgang + mål ping i baggrunden ved opstart
+      this.testConnection(cloud).catch(() => {});
     } catch (err) {
       console.warn('Kunne ikke åbne Firebase forbindelse:', err);
+      this.setStatus({
+        state: 'error',
+        latencyMs: null,
+        message: 'Kunne ikke oprette forbindelse til Firebase.'
+      });
     }
   }
 
-  disconnectFirebase() {
+  disconnectFirebase(markOff = true) {
     if (this.eventSource) {
       this.eventSource.close();
       this.eventSource = null;
+    }
+    if (markOff) {
+      this.setStatus({
+        state: 'off',
+        latencyMs: null,
+        message: 'Cloud Sync er slået fra — kører lokalt.'
+      });
     }
   }
 
   async pushToFirebase(meetState) {
     if (!meetState?.cloud?.enabled || !meetState?.cloud?.databaseUrl) return;
     try {
+      const started = performance.now();
       const url = this.getFirebaseEndpoint(meetState.cloud);
-      await fetch(url, {
+      const res = await fetch(url, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...meetState, updatedAt: Date.now() })
       });
+      if (res.ok) {
+        this.setStatus({
+          state: 'online',
+          latencyMs: Math.round(performance.now() - started),
+          lastSyncedAt: Date.now(),
+          message: `Hul igennem! Live synkronisering aktiv (Rum: ${meetState.cloud.roomCode || 'vih-default'}).`
+        });
+      } else {
+        this.setStatus({
+          state: 'error',
+          message: `Synkroniseringsfejl (${res.status}): Tjek URL og token under Cloud Sync.`
+        });
+      }
     } catch (err) {
       console.warn('Firebase push fejlede:', err);
+      this.setStatus({
+        state: 'error',
+        message: 'Netværksfejl — kunne ikke synkronisere til Firebase (gemt lokalt).'
+      });
     }
   }
 

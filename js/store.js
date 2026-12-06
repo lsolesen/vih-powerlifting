@@ -5,6 +5,63 @@ import { RealtimeSync } from './sync.js';
 
 export const REVEAL_HOLD_MS = 7000;
 
+export function generateDefaultSchedule(groups = [1, 2, 3, 4]) {
+  const gList = (groups && groups.length > 0)
+    ? [...new Set(groups.map(Number))].sort((a, b) => a - b)
+    : [1, 2, 3, 4];
+
+  // Skabelon til 3 grupper (tilpasset fast frokost kl. 12.45 - 13.15)
+  if (gList.length === 3) {
+    const [g1, g2, g3] = gList;
+    return [
+      { id: 'sch_setup', time: '10:15', type: 'break', title: 'Opstilling (Setting up)', discipline: '', groups: [] },
+      { id: 'sch_wi_all', time: '10:30', type: 'weighin', title: 'Weigh-in', discipline: '', groups: [g1, g2, g3] },
+
+      { id: `sch_sq_g${g1}`, time: '11:00', type: 'lift', title: `Squat (G${g1})`, discipline: 'SQ', groups: [g1] },
+      { id: `sch_sq_g${g2}`, time: '11:30', type: 'lift', title: `Squat (G${g2})`, discipline: 'SQ', groups: [g2] },
+      { id: `sch_sq_g${g3}`, time: '12:00', type: 'lift', title: `Squat (G${g3})`, discipline: 'SQ', groups: [g3] },
+
+      { id: 'sch_lunch', time: '12:45', type: 'break', title: 'Frokost / Lunch (12.45 - 13.15)', discipline: '', groups: [] },
+
+      { id: `sch_bp_g${g1}`, time: '13:45', type: 'lift', title: `Bænkpres (G${g1})`, discipline: 'BP', groups: [g1] },
+      { id: `sch_bp_g${g2}`, time: '14:15', type: 'lift', title: `Bænkpres (G${g2})`, discipline: 'BP', groups: [g2] },
+      { id: `sch_bp_g${g3}`, time: '14:40', type: 'lift', title: `Bænkpres (G${g3})`, discipline: 'BP', groups: [g3] },
+
+      { id: `sch_dl_g${g1}`, time: '15:15', type: 'lift', title: `Dødløft (G${g1})`, discipline: 'DL', groups: [g1] },
+      { id: `sch_dl_g${g2}`, time: '15:40', type: 'lift', title: `Dødløft (G${g2})`, discipline: 'DL', groups: [g2] },
+      { id: `sch_dl_g${g3}`, time: '16:05', type: 'lift', title: `Dødløft (G${g3})`, discipline: 'DL', groups: [g3] },
+
+      { id: 'sch_cleanup', time: '16:35', type: 'break', title: 'Pakke ned (Cleaning up)', discipline: '', groups: [] }
+    ];
+  }
+
+  // Standard: Præcis jeres gennemtestede 4-gruppers program fra i år
+  const [g1 = 1, g2 = 2, g3 = 3, g4 = 4] = gList;
+  return [
+    { id: 'sch_setup', time: '10:00', type: 'break', title: 'Opstilling (Setting up)', discipline: '', groups: [] },
+    { id: 'sch_wi_all', time: '10:15', type: 'weighin', title: 'Weigh-in', discipline: '', groups: [...gList] },
+
+    { id: `sch_sq_g${g1}`, time: '10:45', type: 'lift', title: `Squat (G${g1})`, discipline: 'SQ', groups: [g1] },
+    { id: `sch_sq_g${g2}`, time: '11:10', type: 'lift', title: `Squat (G${g2})`, discipline: 'SQ', groups: [g2] },
+    { id: `sch_sq_g${g3}`, time: '11:35', type: 'lift', title: `Squat (G${g3})`, discipline: 'SQ', groups: [g3] },
+    { id: `sch_sq_g${g4}`, time: '12:05', type: 'lift', title: `Squat (G${g4})`, discipline: 'SQ', groups: [g4] },
+
+    { id: 'sch_lunch', time: '12:45', type: 'break', title: 'Frokost / Lunch (12.45 - 13.15)', discipline: '', groups: [] },
+
+    { id: `sch_bp_g${g1}`, time: '13:45', type: 'lift', title: `Bænkpres (G${g1})`, discipline: 'BP', groups: [g1] },
+    { id: `sch_bp_g${g2}`, time: '14:10', type: 'lift', title: `Bænkpres (G${g2})`, discipline: 'BP', groups: [g2] },
+    { id: `sch_bp_g${g3}`, time: '14:30', type: 'lift', title: `Bænkpres (G${g3})`, discipline: 'BP', groups: [g3] },
+    { id: `sch_bp_g${g4}`, time: '14:55', type: 'lift', title: `Bænkpres (G${g4})`, discipline: 'BP', groups: [g4] },
+
+    { id: `sch_dl_g${g1}`, time: '15:30', type: 'lift', title: `Dødløft (G${g1})`, discipline: 'DL', groups: [g1] },
+    { id: `sch_dl_g${g2}`, time: '15:50', type: 'lift', title: `Dødløft (G${g2})`, discipline: 'DL', groups: [g2] },
+    { id: `sch_dl_g${g3}`, time: '16:10', type: 'lift', title: `Dødløft (G${g3})`, discipline: 'DL', groups: [g3] },
+    { id: `sch_dl_g${g4}`, time: '16:30', type: 'lift', title: `Dødløft (G${g4})`, discipline: 'DL', groups: [g4] },
+
+    { id: 'sch_cleanup', time: '17:00', type: 'break', title: 'Pakke ned (Cleaning up)', discipline: '', groups: [] }
+  ];
+}
+
 export function createMeetState({
   id,
   meetName = 'Nyt Styrkeløftstævne',
@@ -12,6 +69,9 @@ export function createMeetState({
   includeSampleLifters = false
 } = {}) {
   const meetId = id || 'meet_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+  const lifters = includeSampleLifters ? parseVIHSpreadsheet(SAMPLE_VIH_TSV) : [];
+  const groups = Array.from(new Set(lifters.map(l => Number(l.group) || 1))).sort((a, b) => a - b);
+
   return {
     id: meetId,
     createdAt: Date.now(),
@@ -19,16 +79,23 @@ export function createMeetState({
     meetName,
     currentGroup: 1,
     currentDiscipline: 'SQ',
+    projectorMode: 'competition', // 'competition' | 'schedule' | 'results'
+    resultsConfig: { groupBy: 'overall', sortBy: 'selected', sexFilter: 'ALL', showAllAttempts: false, showPodium: true, useForecast: false },
+    activeScheduleId: null,
+    activeWeighInId: 'ALL',
+    roundCountdownEnd: null, // timestamp ms til runde-start nedtælling i nederste højre hjørne
+    roundCountdownLabel: '', // fx "Kl. 10:30"
     barLoaded: false,
     liftTimerEnd: null,
+    schedule: generateDefaultSchedule(groups.length ? groups : [1, 2, 3, 4]),
     settings: baseSettings ? structuredClone(baseSettings) : {
-      theme: 'dark', // 'dark' | 'light' på stævneniveau
+      theme: 'dark',
       formula: 'dots',
       barWeight: 20,
       collarWeight: 2.5,
       useCollars: true,
       showBodyweightOnPublic: false,
-      showWeightClassesOnPublic: true,
+      showWeightClassesOnPublic: false,
       plates: structuredClone(DEFAULT_PLATES)
     },
     cloud: {
@@ -44,7 +111,7 @@ export function createMeetState({
       lastRevealedResult: null
     },
     nextAttemptQueue: [],
-    lifters: includeSampleLifters ? parseVIHSpreadsheet(SAMPLE_VIH_TSV) : []
+    lifters
   };
 }
 
@@ -56,7 +123,7 @@ class Store {
   constructor() {
     this.listeners = new Set();
     this.revealTimeoutId = null;
-    this.sync = new RealtimeSync((incoming, source) => this.handleRemoteState(incoming, source));
+    this.sync = new RealtimeSync((incoming, source) => this.handleRemoteState(incoming, source), () => this.notify());
 
     const loaded = this.sync.loadLocalMulti();
     if (loaded && loaded.meets && Object.keys(loaded.meets).length > 0) {
@@ -92,9 +159,15 @@ class Store {
     return {
       ...base,
       ...saved,
+      projectorMode: ['schedule', 'results'].includes(saved.projectorMode) ? saved.projectorMode : 'competition',
+      resultsConfig: { groupBy: 'overall', sortBy: 'selected', sexFilter: 'ALL', showAllAttempts: false, showPodium: true, useForecast: false, ...(saved.resultsConfig || {}) },
+      schedule: Array.isArray(saved.schedule) && saved.schedule.length > 0 ? saved.schedule : base.schedule,
+      _v14WcDefaultOff: true,
       settings: {
         ...base.settings,
         ...(saved.settings || {}),
+        // Sikrer at vægtklassevisning som standard er slået fra (ligesom kropsvægt), også på eksisterende stævner første gang v14 indlæses
+        showWeightClassesOnPublic: saved._v14WcDefaultOff ? Boolean(saved.settings?.showWeightClassesOnPublic) : false,
         theme: saved.settings?.theme === 'light' ? 'light' : 'dark',
         plates: saved.settings?.plates ? saved.settings.plates : structuredClone(DEFAULT_PLATES)
       },
@@ -279,13 +352,12 @@ class Store {
     if (source === 'firebase-partial') {
       const { partialPath, partialData } = incoming;
       if (partialPath === '/referees' && partialData) {
-        const incomingRefs = {
+        this.state.referees = {
           left: partialData.left || emptyRefVote(),
           chief: partialData.chief || emptyRefVote(),
           right: partialData.right || emptyRefVote(),
           lastRevealedResult: partialData.lastRevealedResult || this.state.referees.lastRevealedResult || null
         };
-        this.state.referees = incomingRefs;
         const completed = this.checkAutoRefereeCompletion();
         if (completed) {
           this.sync.saveAndBroadcast(this.multi, this.state, true);
@@ -339,6 +411,18 @@ class Store {
       this.state.referees.chief = emptyRefVote();
       this.state.referees.right = emptyRefVote();
       this.state.referees.lastRevealedResult = null;
+
+      // Hvis man skifter aktiv løftegruppe/disciplin på Styrepulten, følger activeScheduleId automatisk med,
+      // så tidligere programpunkter automatisk betragtes som overståede på projektoren!
+      const matchingSch = (this.state.schedule || []).find(
+        it => it.type === 'lift' &&
+        it.discipline === this.state.currentDiscipline &&
+        Array.isArray(it.groups) &&
+        it.groups.map(Number).includes(Number(this.state.currentGroup))
+      );
+      if (matchingSch) {
+        this.state.activeScheduleId = matchingSch.id;
+      }
     }
 
     this.sync.saveAndBroadcast(this.multi, this.state, pushCloud, debounceCloudMs);
@@ -346,12 +430,239 @@ class Store {
     this.notify();
   }
 
-  /**
-   * Bruges til realtime-gemning mens man taster i inputfelter (fx under Løftere):
-   * Gemmer straks (0 ms) lokalt + til åbne projektorfaner, og debouncer Firebase med 350 ms.
-   */
   updateRealtime(mutator) {
     this.update(mutator, true, 350);
+  }
+
+  // --- Projektor-tilstand, Program & Runde-nedtælling ---
+  setProjectorMode(mode) {
+    const allowed = ['schedule', 'competition', 'results'];
+    this.update(s => {
+      s.projectorMode = allowed.includes(mode) ? mode : 'competition';
+    });
+  }
+
+  toggleProjectorMode() {
+    const order = ['schedule', 'competition', 'results'];
+    const idx = order.indexOf(this.state.projectorMode);
+    this.setProjectorMode(order[(idx + 1) % order.length]);
+  }
+
+  startRoundCountdownMinutes(mins) {
+    const ms = Math.max(1, Number(mins) || 5) * 60000;
+    const target = Date.now() + ms;
+    const dt = new Date(target);
+    const label = `Kl. ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    this.update(s => {
+      s.roundCountdownEnd = target;
+      s.roundCountdownLabel = label;
+    });
+  }
+
+  startRoundCountdownToClock(hhmm) {
+    const match = String(hhmm || '').trim().match(/^(\d{1,2})[:.](\d{2})$/);
+    if (!match) return false;
+    const hh = parseInt(match[1], 10);
+    const mm = parseInt(match[2], 10);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return false;
+
+    const now = new Date();
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+    if (target.getTime() <= Date.now()) {
+      // Hvis klokkeslættet er passeret i dag, tolkes som få minutter eller næste døgn
+      return false;
+    }
+    this.update(s => {
+      s.roundCountdownEnd = target.getTime();
+      s.roundCountdownLabel = `Kl. ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    });
+    return true;
+  }
+
+  clearRoundCountdown() {
+    this.update(s => {
+      s.roundCountdownEnd = null;
+      s.roundCountdownLabel = '';
+    });
+  }
+
+  activateScheduleItem(itemId) {
+    this.update(s => {
+      const item = (s.schedule || []).find(x => x.id === itemId);
+      if (!item) return;
+      s.activeScheduleId = item.id;
+
+      if (item.type === 'lift') {
+        if (item.discipline) s.currentDiscipline = item.discipline;
+        if (item.groups && item.groups.length > 0) {
+          s.currentGroup = Number(item.groups[0]);
+        }
+        s.projectorMode = 'competition';
+
+        // Hvis programpunktets klokkeslæt ligger ude i fremtiden i dag, sæt automatisk nedtællingen til det klokkeslæt!
+        const match = String(item.time || '').trim().match(/^(\d{1,2})[:.](\d{2})$/);
+        if (match) {
+          const hh = parseInt(match[1], 10);
+          const mm = parseInt(match[2], 10);
+          const now = new Date();
+          const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+          if (target.getTime() > Date.now()) {
+            s.roundCountdownEnd = target.getTime();
+            s.roundCountdownLabel = `Kl. ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+          }
+        }
+      } else if (item.type === 'weighin') {
+        s.activeWeighInId = item.id;
+        s.projectorMode = 'schedule';
+      } else {
+        s.projectorMode = 'schedule';
+      }
+    });
+  }
+
+  toggleScheduleItemDone(itemId) {
+    this.update(s => {
+      const item = (s.schedule || []).find(x => x.id === itemId);
+      if (!item) return;
+      item.done = !item.done;
+    });
+  }
+
+  /**
+   * Afgør om et programpunkt er overstået (så det ikke længere skal vises på projektoren):
+   * 1. Manuelt markeret færdigt (item.done === true)
+   * 2. Ligger FØR det nuværende aktive programpunkt / den aktive løftegruppe i programlisten
+   * 3. Er en løftegruppe hvor samtlige løft i gruppen allerede er gennemført
+   * 4. Har et klokkeslæt der er passeret (når næste punkts klokkeslæt er nået, eller >30 min efter sidste punkt) — og ikke er aktivt lige nu
+   */
+  isScheduleItemPast(item, idx, scheduleList = this.state.schedule || []) {
+    if (!item) return false;
+    if (item.done) return true;
+
+    const s = this.state;
+    const activeIdx = this.getEffectiveActiveScheduleIndex(scheduleList);
+
+    // Hvis dette punkt selv er det aktive punkt lige nu, er det IKKE forbi
+    if (idx === activeIdx) return false;
+
+    // Alle punkter der ligger før det aktuelt igangværende punkt i dagens program er overstået!
+    if (activeIdx > -1 && idx < activeIdx) {
+      return true;
+    }
+
+    // Hvis det er en løftegruppe, og gruppen har løftere men 0 ventende løft tilbage (og mindst ét afgjort/skippet løft), er den færdig
+    if (item.type === 'lift' && item.discipline && Array.isArray(item.groups) && item.groups.length > 0) {
+      const grpNums = item.groups.map(Number);
+      const grpLifters = s.lifters.filter(l => grpNums.includes(Number(l.group)) && l.active !== false);
+      if (grpLifters.length > 0) {
+        let anyPending = false;
+        let anyResolved = false;
+        for (const l of grpLifters) {
+          const { weights, statuses } = getDisciplineData(l, item.discipline);
+          for (let r = 0; r < 3; r++) {
+            if (statuses[r] === 'pending' && Number(weights[r]) > 0) anyPending = true;
+            if (statuses[r] === 'good' || statuses[r] === 'bad') anyResolved = true;
+          }
+        }
+        if (!anyPending && anyResolved) return true;
+      }
+    }
+
+    // Tidstjek hvis intet senere punkt er startet manuelt endnu:
+    // Et punkt er forbi efter klokken, når det efterfølgende punkts starttidspunkt er nået!
+    const parseMins = (tStr) => {
+      const m = String(tStr || '').trim().match(/^(\d{1,2})[:.](\d{2})$/);
+      if (!m) return null;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    };
+
+    // Tjek kun klokkeslæt hvis stævnets tider ser ud til at køre nu (dvs. mindst ét punkt er nået, men ikke hvis alle tider er fra i morges under en aftentest)
+    if (activeIdx === -1) {
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const thisMins = parseMins(item.time);
+      const nextItem = scheduleList[idx + 1];
+      const nextMins = nextItem ? parseMins(nextItem.time) : (thisMins !== null ? thisMins + 45 : null);
+
+      // Sikkerhed mod tom skærm ved forberedelse om aftenen: skjul kun via klokken hvis der stadig er senere punkter i dag der IKKE er passeret!
+      const lastItemMins = scheduleList.length > 0 ? parseMins(scheduleList[scheduleList.length - 1].time) : null;
+      const withinMeetDayWindow = lastItemMins !== null && nowMins <= (lastItemMins + 60);
+
+      if (withinMeetDayWindow && nextMins !== null && nowMins >= nextMins) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  getEffectiveActiveScheduleIndex(scheduleList = this.state.schedule || []) {
+    const s = this.state;
+    if (s.activeScheduleId) {
+      const explicitIdx = scheduleList.findIndex(x => x.id === s.activeScheduleId && !x.done);
+      if (explicitIdx !== -1) return explicitIdx;
+    }
+    // Ellers match mod aktuel disciplin + gruppe hvis der allerede er løftet mindst ét løft i stævnet eller barLoaded er sat
+    const hasMeetStarted = s.barLoaded || s.lifters.some(l =>
+      ['sqStatus', 'bpStatus', 'dlStatus'].some(k => l[k]?.some(st => st === 'good' || st === 'bad'))
+    );
+    if (hasMeetStarted) {
+      const autoIdx = scheduleList.findIndex(
+        it => !it.done &&
+        it.type === 'lift' &&
+        it.discipline === s.currentDiscipline &&
+        Array.isArray(it.groups) &&
+        it.groups.map(Number).includes(Number(s.currentGroup))
+      );
+      if (autoIdx !== -1) return autoIdx;
+    }
+    return -1;
+  }
+
+  getScheduledTimeForGroup(group, discipline) {
+    const items = this.state.schedule || [];
+    const found = items.find(
+      it => it.type === 'lift' &&
+      it.discipline === discipline &&
+      Array.isArray(it.groups) &&
+      it.groups.map(Number).includes(Number(group))
+    );
+    return found ? found.time : null;
+  }
+
+  // --- Weigh-in & Løfter-selvbetjening (kropsvægt + startvægte + næste forsøg under stævnet) ---
+  confirmWeighInAndAttempts(lifterId, payload) {
+    this.update(s => {
+      const l = s.lifters.find(x => x.id === lifterId);
+      if (!l) return;
+
+      if (payload.bw !== undefined) l.bw = Math.max(0, Number(payload.bw) || 0);
+      if (payload.rackSQ !== undefined) l.rackSQ = String(payload.rackSQ).trim();
+      if (payload.rackBP !== undefined) l.rackBP = String(payload.rackBP).trim();
+      if (payload.weighedIn !== undefined) l.weighedIn = Boolean(payload.weighedIn);
+
+      // Opdatér ethvert pending forsøg som løfteren har tastet ind (både 1. forsøg ved weigh-in og 2./3. forsøg under stævnet)
+      for (const [discKey, arrKey, stKey] of [['SQ', 'sq', 'sqStatus'], ['BP', 'bp', 'bpStatus'], ['DL', 'dl', 'dlStatus']]) {
+        const updates = payload[discKey];
+        if (Array.isArray(updates)) {
+          for (let r = 0; r < 3; r++) {
+            if (updates[r] !== undefined && updates[r] !== null && (l[stKey][r] === 'pending' || (r === 0 && l[stKey][0] === 'skip'))) {
+              const w = Math.max(0, Number(updates[r]) || 0);
+              l[arrKey][r] = w;
+              if (r === 0) {
+                l[stKey][0] = w > 0 ? 'pending' : 'skip';
+              }
+              // Marker evt. 60s kø som bekræftet hvis løfteren tastede sit næste forsøg herfra
+              const qItem = s.nextAttemptQueue.find(i => i.lifterId === l.id && i.discipline === discKey && i.nextRound === r);
+              if (qItem && w > 0) {
+                qItem.selectedWeight = w;
+                qItem.confirmed = true;
+              }
+            }
+          }
+        }
+      }
+    });
   }
 
   getCurrentQueue() {
@@ -487,12 +798,15 @@ class Store {
 
     this.state.barLoaded = false;
     this.state.liftTimerEnd = null;
+    this.state.roundCountdownEnd = null;
 
     if (r < 2) {
       const currentW = Number(weights[r]) || 25;
-      const autoNext = outcome === 'good' ? currentW + 2.5 : currentW;
-      if (!weights[r + 1] || weights[r + 1] < autoNext) {
-        weights[r + 1] = autoNext;
+      const minNext = outcome === 'good' ? currentW + 2.5 : currentW;
+
+      // Skriv IKKE automatisk vægten ind i selve forsøget — lad den stå tom (0) så løfteren selv vælger (eller indtil 60s uret udløber)
+      if (weights[r + 1] > 0 && weights[r + 1] < minNext) {
+        weights[r + 1] = 0;
       }
       statuses[r + 1] = 'pending';
 
@@ -505,8 +819,10 @@ class Store {
         nextRound: r + 1,
         lastWeight: currentW,
         lastOutcome: outcome,
-        selectedWeight: weights[r + 1],
-        confirmed: false,
+        minNextWeight: minNext,
+        selectedWeight: weights[r + 1] > 0 ? weights[r + 1] : null,
+        confirmed: weights[r + 1] >= minNext,
+        autoAssigned: false,
         expiresAt: Date.now() + 60000
       });
     }
@@ -530,9 +846,31 @@ class Store {
       if (action === 'good' || action === 'bad') {
         statuses[roundIdx] = action;
         delete lifter.reliftAtEnd[reliftKey];
-        if (roundIdx < 2 && (!weights[roundIdx + 1] || weights[roundIdx + 1] <= 0)) {
-          weights[roundIdx + 1] = action === 'good' ? cleanW + 2.5 : cleanW;
-          statuses[roundIdx + 1] = 'pending';
+        if (roundIdx < 2) {
+          const minNext = action === 'good' ? cleanW + 2.5 : cleanW;
+          if (weights[roundIdx + 1] > 0 && weights[roundIdx + 1] < minNext) {
+            weights[roundIdx + 1] = 0;
+          }
+          if (statuses[roundIdx + 1] !== 'good' && statuses[roundIdx + 1] !== 'bad' && statuses[roundIdx + 1] !== 'skip') {
+            statuses[roundIdx + 1] = 'pending';
+          }
+          if (!weights[roundIdx + 1] || weights[roundIdx + 1] <= 0) {
+            s.nextAttemptQueue = s.nextAttemptQueue.filter(i => i.lifterId !== lifterId);
+            s.nextAttemptQueue.push({
+              lifterId: lifter.id,
+              lifterName: lifter.name,
+              lot: lifter.lot,
+              discipline,
+              nextRound: roundIdx + 1,
+              lastWeight: cleanW || 25,
+              lastOutcome: action,
+              minNextWeight: minNext,
+              selectedWeight: null,
+              confirmed: false,
+              autoAssigned: false,
+              expiresAt: Date.now() + 60000
+            });
+          }
         }
       } else if (action === 'skip') {
         statuses[roundIdx] = 'skip';
@@ -606,6 +944,7 @@ class Store {
       if (qItem) {
         qItem.selectedWeight = Number(newWeight);
         qItem.confirmed = true;
+        qItem.autoAssigned = false;
       }
     });
     return errorMsg;
@@ -615,6 +954,7 @@ class Store {
     this.update((s) => {
       s.barLoaded = true;
       s.liftTimerEnd = Date.now() + 60000;
+      s.roundCountdownEnd = null; // Runde-nedtælling ryddes automatisk så snart første stang meldes klar!
       s.referees.lastRevealedResult = null;
     });
   }
@@ -630,10 +970,79 @@ class Store {
     });
   }
 
+  /**
+   * Når 60-sekunders fristen på Næste Vægt udløber uden at løfteren har valgt vægt,
+   * tildeles IPF's minimums-næstevægt (+2,5 kg ved godkendt / samme ved underkendt), så runden kan køre videre.
+   */
+  processExpiredNextAttemptTimers() {
+    const now = Date.now();
+    const expiredItems = (this.state.nextAttemptQueue || []).filter(
+      item => !item.confirmed && !item.autoAssigned && item.expiresAt && now >= item.expiresAt
+    );
+    if (expiredItems.length === 0) return false;
+
+    this.update(s => {
+      for (const exp of expiredItems) {
+        const qItem = s.nextAttemptQueue.find(i => i.lifterId === exp.lifterId && i.nextRound === exp.nextRound && i.discipline === exp.discipline);
+        const lifter = s.lifters.find(l => l.id === exp.lifterId);
+        if (!lifter || !qItem) continue;
+        const { weights, statuses } = getDisciplineData(lifter, exp.discipline);
+        const fallbackW = exp.minNextWeight || (exp.lastOutcome === 'good' ? (Number(exp.lastWeight) || 25) + 2.5 : (Number(exp.lastWeight) || 25));
+        if (statuses[exp.nextRound] === 'pending' && (!weights[exp.nextRound] || weights[exp.nextRound] <= 0)) {
+          weights[exp.nextRound] = fallbackW;
+        }
+        qItem.selectedWeight = weights[exp.nextRound];
+        qItem.autoAssigned = true;
+      }
+    });
+    return true;
+  }
+
+  getUnchosenAttemptsForGroup(group = this.state.currentGroup, discipline = this.state.currentDiscipline) {
+    const list = [];
+    const groupLifters = this.state.lifters.filter(l => Number(l.group) === Number(group) && l.active !== false);
+    for (const l of groupLifters) {
+      const { weights, statuses } = getDisciplineData(l, discipline);
+      for (let r = 1; r < 3; r++) {
+        if (
+          statuses[r] === 'pending' &&
+          (!weights[r] || Number(weights[r]) <= 0) &&
+          (statuses[r - 1] === 'good' || statuses[r - 1] === 'bad')
+        ) {
+          const prevW = Number(weights[r - 1]) || 25;
+          const minNext = statuses[r - 1] === 'good' ? prevW + 2.5 : prevW;
+          list.push({ lifter: l, round: r, attemptNumber: r + 1, minNext });
+          break;
+        }
+      }
+    }
+    return list;
+  }
+
+  assignDefaultWeightsForUnchosen(group = this.state.currentGroup, discipline = this.state.currentDiscipline) {
+    const missing = this.getUnchosenAttemptsForGroup(group, discipline);
+    if (missing.length === 0) return;
+    this.update(s => {
+      for (const m of missing) {
+        const target = s.lifters.find(x => x.id === m.lifter.id);
+        if (!target) continue;
+        const { weights } = getDisciplineData(target, discipline);
+        weights[m.round] = m.minNext;
+        const qItem = s.nextAttemptQueue.find(i => i.lifterId === target.id && i.discipline === discipline && i.nextRound === m.round);
+        if (qItem) {
+          qItem.selectedWeight = m.minNext;
+          qItem.autoAssigned = true;
+        }
+      }
+    });
+  }
+
   getGroups() {
-    const set = new Set(this.state.lifters.map(l => Number(l.group) || 1));
-    for (let g = 1; g <= 4; g++) set.add(g);
-    return Array.from(set).sort((a, b) => a - b);
+    if (this.state.lifters && this.state.lifters.length > 0) {
+      const set = new Set(this.state.lifters.map(l => Number(l.group) || 1));
+      return Array.from(set).sort((a, b) => a - b);
+    }
+    return [1, 2, 3, 4];
   }
 }
 

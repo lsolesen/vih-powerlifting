@@ -1,6 +1,7 @@
 import { parseVIHSpreadsheet, createLifter, SAMPLE_VIH_TSV } from '../logic/importer.js';
 
 let selectedGroupFilter = 'ALL';
+let adminWeighInMode = false;
 
 export function renderLiftersView(container, store) {
   const s = store.state;
@@ -10,18 +11,23 @@ export function renderLiftersView(container, store) {
     .filter(l => selectedGroupFilter === 'ALL' || Number(l.group) === Number(selectedGroupFilter))
     .sort((a, b) => Number(a.group) - Number(b.group) || Number(a.lot) - Number(b.lot));
 
+  const weighedCount = filtered.filter(l => l.weighedIn).length;
+
   container.innerHTML = `
     <div class="lifters-screen">
       <div class="card import-card">
         <div class="import-header">
           <div>
-            <h2>Løftere & Lyn-import fra Excel / Google Sheets (${s.lifters.length} løftere)</h2>
-            <p class="muted">Markér rækkerne i dit VIH-regneark (inkl. overskrifter), tryk Ctrl+C / Cmd+C og sæt ind herunder.</p>
+            <h2>Løftere & Indvejning (${s.lifters.length} løftere)</h2>
+            <p class="muted">Alle felter gemmes automatisk i realtid. Brug <strong>⚖️ Weigh-in tilstand</strong> ved manuel indvejning eller åbn Weigh-in iPad-skærmen under <em>Skærme</em>.</p>
           </div>
           <div class="import-actions-top">
+            <button class="btn ${adminWeighInMode ? 'btn-good' : 'btn-outline'}" id="btn-toggle-wi-mode">
+              ⚖️ Weigh-in tilstand: ${adminWeighInMode ? 'TIL' : 'FRA'}
+            </button>
             <button class="btn btn-primary" id="btn-toggle-import">📋 Indsæt fra Regneark</button>
-            <button class="btn btn-outline" id="btn-random-lots">🎲 Lodtræk Lot-numre</button>
-            <button class="btn btn-outline" id="btn-add-single">+ Tilføj enkelt løfter</button>
+            <button class="btn btn-outline" id="btn-random-lots">🎲 Lodtræk Lot</button>
+            <button class="btn btn-outline" id="btn-add-single">+ Tilføj løfter</button>
           </div>
         </div>
 
@@ -39,12 +45,15 @@ export function renderLiftersView(container, store) {
 
       <div class="card">
         <div class="filter-bar">
-          <div class="control-group">
-            <label>Filtrér gruppe:</label>
-            <select id="lifter-group-filter">
-              <option value="ALL" ${selectedGroupFilter === 'ALL' ? 'selected' : ''}>Alle grupper (${s.lifters.length})</option>
-              ${groups.map(g => `<option value="${g}" ${Number(selectedGroupFilter) === g ? 'selected' : ''}>Gruppe 0${g}</option>`).join('')}
-            </select>
+          <div class="btn-row" style="align-items:center">
+            <div class="control-group">
+              <label>Filtrér gruppe:</label>
+              <select id="lifter-group-filter">
+                <option value="ALL" ${selectedGroupFilter === 'ALL' ? 'selected' : ''}>Alle grupper (${s.lifters.length})</option>
+                ${groups.map(g => `<option value="${g}" ${Number(selectedGroupFilter) === g ? 'selected' : ''}>G${g}</option>`).join('')}
+              </select>
+            </div>
+            <span class="ref-pill ref-voted" style="margin-top:1rem">Klar / Vejet ind: ${weighedCount} / ${filtered.length}</span>
           </div>
           <div id="lifters-autosave-pill" class="autosave-pill">
             ✓ Gemmer automatisk i realtid
@@ -52,12 +61,12 @@ export function renderLiftersView(container, store) {
         </div>
 
         <div class="table-wrapper">
-          <table class="results-table lifters-edit-table">
+          <table class="results-table lifters-edit-table ${adminWeighInMode ? 'wi-focus-table' : ''}">
             <thead>
               <tr>
+                <th>Klar ✓</th>
                 <th>Navn</th>
-                <th>Lot</th>
-                <th>Køn</th>
+                ${!adminWeighInMode ? '<th>Lot</th><th>Køn</th>' : ''}
                 <th>Kropsvægt</th>
                 <th>Rack SQ</th>
                 <th>Rack BP</th>
@@ -65,20 +74,30 @@ export function renderLiftersView(container, store) {
                 <th>BP1</th>
                 <th>DL1</th>
                 <th>Gruppe</th>
-                <th>Slet</th>
+                ${!adminWeighInMode ? '<th>Slet</th>' : ''}
               </tr>
             </thead>
             <tbody>
               ${filtered.length > 0 ? filtered.map(l => `
-                <tr data-lifter-row="${l.id}">
-                  <td><input type="text" class="tbl-inp inp-name" data-field="name" value="${escapeAttr(l.name)}" /></td>
-                  <td><input type="number" class="tbl-inp inp-xs inp-lot" data-field="lot" value="${l.lot}" /></td>
+                <tr data-lifter-row="${l.id}" class="${l.weighedIn ? 'row-weighed-ok' : ''}">
                   <td>
-                    <select class="tbl-inp inp-xs inp-sex" data-field="sex">
-                      <option value="F" ${l.sex === 'F' ? 'selected' : ''}>K (Female)</option>
-                      <option value="M" ${l.sex === 'M' ? 'selected' : ''}>M (Male)</option>
-                    </select>
+                    <input type="checkbox" class="wi-check-inp" data-field="weighedIn" ${l.weighedIn ? 'checked' : ''} title="Markér som vejet ind og klar" />
                   </td>
+                  <td class="name-col">
+                    ${adminWeighInMode
+                      ? `<strong>${l.name}</strong> <span class="muted">(G${l.group})</span>`
+                      : `<input type="text" class="tbl-inp inp-name" data-field="name" value="${escapeAttr(l.name)}" />`
+                    }
+                  </td>
+                  ${!adminWeighInMode ? `
+                    <td><input type="number" class="tbl-inp inp-xs inp-lot" data-field="lot" value="${l.lot}" /></td>
+                    <td>
+                      <select class="tbl-inp inp-xs inp-sex" data-field="sex">
+                        <option value="F" ${l.sex === 'F' ? 'selected' : ''}>K</option>
+                        <option value="M" ${l.sex === 'M' ? 'selected' : ''}>M</option>
+                      </select>
+                    </td>
+                  ` : ''}
                   <td><input type="number" step="0.1" class="tbl-inp inp-sm inp-bw" data-field="bw" value="${l.bw || ''}" placeholder="Vej ind" /></td>
                   <td><input type="text" class="tbl-inp inp-xs inp-racksq" data-field="rackSQ" value="${escapeAttr(l.rackSQ || '')}" /></td>
                   <td><input type="text" class="tbl-inp inp-xs inp-rackbp" data-field="rackBP" value="${escapeAttr(l.rackBP || '')}" /></td>
@@ -86,10 +105,10 @@ export function renderLiftersView(container, store) {
                   <td><input type="number" step="2.5" class="tbl-inp inp-sm inp-bp1" data-field="bp1" value="${l.bp[0] || 0}" /></td>
                   <td><input type="number" step="2.5" class="tbl-inp inp-sm inp-dl1" data-field="dl1" value="${l.dl[0] || 0}" /></td>
                   <td><input type="number" min="1" max="12" class="tbl-inp inp-xs inp-group" data-field="group" value="${l.group}" /></td>
-                  <td><button class="btn btn-outline btn-sm text-danger" data-del-lifter="${l.id}" title="Slet løfter">✕</button></td>
+                  ${!adminWeighInMode ? `<td><button class="btn btn-outline btn-sm text-danger" data-del-lifter="${l.id}" title="Slet løfter">✕</button></td>` : ''}
                 </tr>
               `).join('') : `
-                <tr><td colspan="11" class="muted" style="padding:1.5rem">Ingen løftere endnu — klik på "📋 Indsæt fra Regneark" eller "+ Tilføj enkelt løfter" herover.</td></tr>
+                <tr><td colspan="12" class="muted" style="padding:1.5rem">Ingen løftere endnu — klik på "📋 Indsæt fra Regneark" eller "+ Tilføj løfter" herover.</td></tr>
               `}
             </tbody>
           </table>
@@ -109,6 +128,11 @@ export function renderLiftersView(container, store) {
     pillTimer = setTimeout(() => {
       autosavePill.classList.remove('autosave-flashed');
     }, 900);
+  };
+
+  container.querySelector('#btn-toggle-wi-mode').onclick = () => {
+    adminWeighInMode = !adminWeighInMode;
+    renderLiftersView(container, store);
   };
 
   const drawer = container.querySelector('#import-drawer');
@@ -161,15 +185,19 @@ export function renderLiftersView(container, store) {
     renderLiftersView(container, store);
   };
 
-  // Realtime auto-save ved ethvert tastetryk / skift i tabellens input- og select-felter!
-  const applyRowFieldChange = (lifterId, field, rawValue) => {
+  const applyRowFieldChange = (tr, lifterId, field, el) => {
     store.updateRealtime(st => {
       const l = st.lifters.find(x => x.id === lifterId);
       if (!l) return;
 
       const parseNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
+      const rawValue = el.type === 'checkbox' ? el.checked : el.value;
 
       switch (field) {
+        case 'weighedIn':
+          l.weighedIn = Boolean(rawValue);
+          tr.classList.toggle('row-weighed-ok', l.weighedIn);
+          break;
         case 'name':
           if (String(rawValue).trim()) l.name = String(rawValue).trim();
           break;
@@ -181,6 +209,12 @@ export function renderLiftersView(container, store) {
           break;
         case 'bw':
           l.bw = Math.max(0, parseNum(rawValue));
+          if (l.bw > 0 && !l.weighedIn) {
+            l.weighedIn = true;
+            const chk = tr.querySelector('[data-field="weighedIn"]');
+            if (chk) chk.checked = true;
+            tr.classList.add('row-weighed-ok');
+          }
           break;
         case 'rackSQ':
           l.rackSQ = String(rawValue).trim();
@@ -220,9 +254,9 @@ export function renderLiftersView(container, store) {
   container.querySelectorAll('[data-lifter-row]').forEach(tr => {
     const lifterId = tr.dataset.lifterRow;
     tr.querySelectorAll('[data-field]').forEach(el => {
-      const evtName = el.tagName === 'SELECT' ? 'change' : 'input';
+      const evtName = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
       el.addEventListener(evtName, () => {
-        applyRowFieldChange(lifterId, el.dataset.field, el.value);
+        applyRowFieldChange(tr, lifterId, el.dataset.field, el);
       });
     });
   });

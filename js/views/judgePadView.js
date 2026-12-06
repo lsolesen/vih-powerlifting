@@ -86,7 +86,7 @@ export function renderJudgePadView(container, store, position = 'chief') {
       <div class="judge-pad-screen">
         <div class="judge-pad-header">
           <span class="pos-badge">${posNames[position] || 'DOMMER'}</span>
-          <div class="judge-lifter-info muted">Ingen ventende løftere i Gruppe 0${s.currentGroup} (${s.currentDiscipline})</div>
+          <div class="judge-lifter-info muted">Ingen ventende løftere i G${s.currentGroup} (${s.currentDiscipline})</div>
         </div>
         <div class="judge-empty-wait">Afventer næste løfter på platformen…</div>
       </div>

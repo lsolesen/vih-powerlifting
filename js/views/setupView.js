@@ -1,177 +1,56 @@
 import { FORMULAS } from '../logic/formulas.js';
 import { DEFAULT_PLATES } from '../logic/plates.js';
 
-let lastCloudCheckStatus = null;
+function escapeAttr(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
-export function renderSetupView(container, store) {
+export function renderSetupView(container, store, options = {}) {
+  const activeTab = ['general', 'cloud', 'backup'].includes(options.activeTab) ? options.activeTab : 'general';
+  const onSwitchTab = options.onSwitchTab || ((nextTab) => {
+    const p = new URLSearchParams(window.location.search);
+    p.set('view', 'setup');
+    p.set('tab', nextTab);
+    window.history.pushState({}, '', `?${p.toString()}`);
+    renderSetupView(container, store, { activeTab: nextTab });
+  });
+
   const s = store.state;
   const st = s.settings;
-  const meets = store.getMeetsList();
-  const currentTheme = st.theme === 'light' ? 'light' : 'dark';
+  const conn = store.sync.connectionStatus || { state: 'off', message: 'Lokal tilstand' };
 
-  const renderStatusBoxHtml = (statusObj) => {
-    if (!s.cloud.enabled) {
-      return `<div class="cloud-check-banner cloud-check-idle">⚪ Cloud Sync er slået fra — appen kører kun lokalt i denne browser.</div>`;
-    }
-    if (!statusObj || statusObj.state === 'checking') {
-      return `<div class="cloud-check-banner cloud-check-pending">⏳ Tjekker om der er hul igennem til Firebase…</div>`;
-    }
-    if (statusObj.state === 'ok') {
-      return `<div class="cloud-check-banner cloud-check-ok">🟢 ${statusObj.message}</div>`;
-    }
-    return `<div class="cloud-check-banner cloud-check-err">🔴 ${statusObj.message}</div>`;
-  };
+  const connDotCls = `subtab-dot-${conn.state || 'off'}`;
 
   container.innerHTML = `
     <div class="setup-screen">
-      <div class="setup-grid">
-        <div class="card">
-          <h2>Dine Stævner (${meets.length})</h2>
-          <p class="muted">Skift mellem stævner eller opret et nyt stævne med egne løftere, skivefarver, tema og indstillinger.</p>
-          <div class="meets-list">
-            ${meets.map(m => `
-              <div class="meet-item-row ${m.isActive ? 'meet-item-active' : ''}">
-                <div>
-                  <strong>${m.meetName}</strong>
-                  <span class="muted"> • ${m.lifterCount} løftere • Grp 0${m.currentGroup} (${m.currentDiscipline}) • ${m.theme === 'light' ? '☀️ Light' : '🌙 Dark'}</span>
-                </div>
-                <div class="btn-row">
-                  ${m.isActive
-                    ? `<span class="ref-pill ref-voted">Aktivt stævne</span>`
-                    : `<button class="btn btn-primary btn-xs" data-switch-meet="${m.id}">Skift hertil</button>`
-                  }
-                  ${meets.length > 1
-                    ? `<button class="btn btn-outline btn-xs text-danger" data-del-meet="${m.id}">Slet</button>`
-                    : ''
-                  }
-                </div>
-              </div>
-            `).join('')}
-          </div>
-          <div class="btn-row mt-sm">
-            <button class="btn btn-good" id="btn-create-meet-copy">+ Nyt stævne (kopiér indstillinger)</button>
-            <button class="btn btn-outline" id="btn-create-meet-clean">+ Nyt stævne (standard)</button>
-          </div>
+      <div class="setup-subtabs-bar card">
+        <div class="setup-subtabs-left">
+          <button type="button" class="setup-subtab-btn ${activeTab === 'general' ? 'active' : ''}" data-setuptab="general">
+            ⚙️ Stævne & Udstyr
+          </button>
+          <button type="button" class="setup-subtab-btn ${activeTab === 'cloud' ? 'active' : ''}" data-setuptab="cloud">
+            ☁️ Cloud Sync <span class="subtab-status-dot ${connDotCls}"></span>
+          </button>
+          <button type="button" class="setup-subtab-btn ${activeTab === 'backup' ? 'active' : ''}" data-setuptab="backup">
+            💾 Backup & Gendan
+          </button>
         </div>
-
-        <div class="card">
-          <div class="card-head-flex">
-            <h2>Stævneindstillinger & Udseende</h2>
-            <span class="autosave-pill" id="setup-autosave-pill">✓ Gemmer automatisk</span>
-          </div>
-
-          <div class="form-row mt-sm">
-            <label>Farvetema (Gælder dette stævne på alle tilkoblede skærme)</label>
-            <div class="theme-toggle-group">
-              <button type="button" class="theme-toggle-btn ${currentTheme === 'dark' ? 'active' : ''}" data-theme-choice="dark">
-                🌙 Dark mode
-              </button>
-              <button type="button" class="theme-toggle-btn ${currentTheme === 'light' ? 'active' : ''}" data-theme-choice="light">
-                ☀️ Light mode
-              </button>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <label>Stævnenavn</label>
-            <input type="text" id="set-name" value="${s.meetName}" />
-          </div>
-          <div class="form-row">
-            <label>Pointformel (Best Lifter & Point Forecast)</label>
-            <select id="set-formula">
-              ${Object.entries(FORMULAS).map(([k, f]) => `<option value="${k}" ${st.formula === k ? 'selected' : ''}>${f.name}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-row-inline">
-            <div>
-              <label>Stangvægt (kg)</label>
-              <input type="number" step="2.5" id="set-bar" value="${st.barWeight}" />
-            </div>
-            <div>
-              <label>Lås pr. side (kg)</label>
-              <input type="number" step="0.5" id="set-collar" value="${st.collarWeight}" />
-            </div>
-          </div>
-          <div class="form-row">
-            <label><input type="checkbox" id="set-use-collars" ${st.useCollars ? 'checked' : ''} /> Brug 2,5 kg konkurrencelåse som standard (Tom stang m. låse = 25 kg)</label>
-          </div>
-          <div class="form-row">
-            <label><input type="checkbox" id="set-show-bw" ${st.showBodyweightOnPublic ? 'checked' : ''} /> Vis løfternes kropsvægt (KV) på offentlige skærme / projektor <em>(Fravalgt som standard)</em></label>
-          </div>
-          <div class="form-row">
-            <label><input type="checkbox" id="set-show-wc" ${st.showWeightClassesOnPublic !== false ? 'checked' : ''} /> Opdel offentlig projektortabel i vægtklasser (slå fra hvis alt skal vises samlet pr. gruppe)</label>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head-flex">
-            <h2>Vægtskiver & Skivefarver</h2>
-            <button class="btn btn-outline btn-xs" id="btn-reset-plate-colors">↺ IPF standardfarver</button>
-          </div>
-          <p class="muted">Ændringer på antal par og skivefarver gemmes automatisk med det samme.</p>
-          <table class="plates-config-table">
-            <thead><tr><th>Skive (kg)</th><th>Farve</th><th>Antal par</th></tr></thead>
-            <tbody>
-              ${st.plates.map((p, idx) => `
-                <tr>
-                  <td><strong>${p.weight} kg</strong></td>
-                  <td>
-                    <input type="color" class="plate-color-picker" data-plate-color="${idx}" value="${p.color}" />
-                  </td>
-                  <td>
-                    <input type="number" min="0" max="25" class="tbl-inp inp-xs" data-plate-idx="${idx}" value="${p.pairs}" />
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <h2>Multi-iPad Cloud Sync & Backup</h2>
-          <p class="muted">
-            Gratis Firebase Realtime Database synkroniserer dine 3 dommer-iPads, Next-Attempt iPad og Projektor på under 100 ms.
-          </p>
-          <div class="form-row">
-            <label><input type="checkbox" id="cld-enabled" ${s.cloud.enabled ? 'checked' : ''} /> Aktivér Realtime Cloud Sync for dette stævne</label>
-          </div>
-          <div class="form-row">
-            <label>Firebase Realtime Database URL</label>
-            <input type="url" id="cld-url" placeholder="https://dit-projekt-default-rtdb.europe-west1.firebasedatabase.app" value="${s.cloud.databaseUrl}" />
-          </div>
-          <div class="form-row-inline">
-            <div>
-              <label>Stævne-rumkode</label>
-              <input type="text" id="cld-room" value="${s.cloud.roomCode}" />
-            </div>
-            <div>
-              <label>Sikkerheds-token (valgfri auth)</label>
-              <input type="password" id="cld-token" placeholder="Database secret / token" value="${s.cloud.secretToken}" />
-            </div>
-          </div>
-          <div class="btn-row">
-            <button class="btn btn-good" id="btn-save-cloud">Gem & Forbind Sky</button>
-            <button class="btn btn-outline" id="btn-retest-cloud">↻ Tjek forbindelse igen</button>
-            <button class="btn btn-outline text-danger" id="btn-wipe-cloud">🗑 Slet sky-data (GDPR)</button>
-          </div>
-
-          <div id="cloud-status-slot" class="mt-sm">
-            ${renderStatusBoxHtml(lastCloudCheckStatus)}
-          </div>
-
-          <hr class="divider" />
-          <div class="btn-row">
-            <button class="btn btn-outline" id="btn-export-json">⬇ Download JSON Backup (Dette stævne)</button>
-            <label class="btn btn-outline file-btn">
-              ⬆ Indlæs JSON Backup
-              <input type="file" id="inp-import-json" accept=".json" hidden />
-            </label>
-          </div>
-        </div>
+        <span class="autosave-pill" id="setup-autosave-pill">✓ Gemmer automatisk</span>
       </div>
+
+      <div id="setup-tab-body"></div>
     </div>
   `;
 
+  container.querySelectorAll('[data-setuptab]').forEach(btn => {
+    btn.onclick = () => onSwitchTab(btn.dataset.setuptab);
+  });
+
+  const bodySlot = container.querySelector('#setup-tab-body');
   const flashSetupSaved = () => {
     const pill = container.querySelector('#setup-autosave-pill');
     if (!pill) return;
@@ -185,29 +64,153 @@ export function renderSetupView(container, store) {
     }, 800);
   };
 
-  // Tema-knapper (Dark / Light på stævneniveau) — skifter øjeblikkeligt!
-  container.querySelectorAll('[data-theme-choice]').forEach(btn => {
+  if (activeTab === 'cloud') {
+    renderCloudSyncTab(bodySlot, store);
+  } else if (activeTab === 'backup') {
+    renderBackupTab(bodySlot, store);
+  } else {
+    renderGeneralAndEquipmentTab(bodySlot, store, flashSetupSaved, () => renderSetupView(container, store, options));
+  }
+}
+
+function renderGeneralAndEquipmentTab(slot, store, flashSetupSaved, rerender) {
+  const s = store.state;
+  const st = s.settings;
+  const currentTheme = st.theme === 'light' ? 'light' : 'dark';
+  const emptyBarTotal = Number(st.barWeight || 20) + (st.useCollars ? Number(st.collarWeight || 2.5) * 2 : 0);
+
+  slot.innerHTML = `
+    <div class="setup-two-col-layout">
+      <!-- VENSTRE KOLONNE: 2 selvstændige, overskuelige bokse (Stævne & Point + Udseende & Projektor) -->
+      <div class="setup-stack-col">
+        <div class="card">
+          <h2>🏆 Stævneindstillinger</h2>
+          <p class="muted" style="margin:0.2rem 0 0.85rem">Navn og pointsystem for det aktuelle stævne.</p>
+
+          <div class="form-row">
+            <label>Stævnenavn</label>
+            <input type="text" id="set-name" value="${escapeAttr(s.meetName)}" />
+          </div>
+          <div class="form-row" style="margin-bottom:0">
+            <label>Pointsystem (Best Lifter & Point Forecast)</label>
+            <select id="set-formula">
+              ${Object.entries(FORMULAS).map(([k, f]) => `<option value="${k}" ${st.formula === k ? 'selected' : ''}>${f.name}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>🎨 Udseende & Projektor-standard</h2>
+          <p class="muted" style="margin:0.2rem 0 0.85rem">Styrer farvetema på alle tilkoblede enheder samt standardvisning på storskærmen.</p>
+
+          <div class="form-row">
+            <label>Farvetema</label>
+            <div class="theme-toggle-group">
+              <button type="button" class="theme-toggle-btn ${currentTheme === 'dark' ? 'active' : ''}" data-theme-choice="dark">
+                🌙 Dark mode
+              </button>
+              <button type="button" class="theme-toggle-btn ${currentTheme === 'light' ? 'active' : ''}" data-theme-choice="light">
+                ☀️ Light mode
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="checkbox-card-row">
+              <input type="checkbox" id="set-show-bw" ${st.showBodyweightOnPublic ? 'checked' : ''} />
+              <span>
+                <strong>Vis kropsvægt (KV) på offentlige skærme</strong>
+                <small class="muted" style="display:block">Fravalgt som standard af hensyn til privatliv</small>
+              </span>
+            </label>
+          </div>
+
+          <div class="form-row" style="margin-bottom:0">
+            <label class="checkbox-card-row">
+              <input type="checkbox" id="set-show-wc" ${st.showWeightClassesOnPublic ? 'checked' : ''} />
+              <span>
+                <strong>Opdel i vægtklasser på projektorskærmen</strong>
+                <small class="muted" style="display:block">Fravalgt som standard — viser hele gruppen samlet</small>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- HØJRE KOLONNE: Samlet udstyrsboks med Stang, Låse & Vægtskiver -->
+      <div class="card">
+        <div class="card-head-flex">
+          <h2>🏋️ Stang, Låse & Vægtskiver</h2>
+          <button type="button" class="btn btn-outline btn-xs" id="btn-reset-plate-colors">↺ IPF standardfarver</button>
+        </div>
+        <p class="muted" style="margin:0.2rem 0 0.85rem">Bruges af Bar Loader-skærmen til at beregne og tegne de præcise skiver pr. side.</p>
+
+        <div class="bar-collar-subbox">
+          <div class="form-row-inline" style="margin-bottom:0.6rem">
+            <div>
+              <label class="subbox-lbl">Stangvægt (kg)</label>
+              <input type="number" step="2.5" id="set-bar" value="${st.barWeight}" />
+            </div>
+            <div>
+              <label class="subbox-lbl">Lås pr. side (kg)</label>
+              <input type="number" step="0.5" id="set-collar" value="${st.collarWeight}" />
+            </div>
+          </div>
+          <label class="bar-collar-chk">
+            <input type="checkbox" id="set-use-collars" ${st.useCollars ? 'checked' : ''} />
+            <span>Brug konkurrencelåse som standard <strong id="lbl-empty-bar-sum">(Startvægt m. låse = ${String(emptyBarTotal).replace('.', ',')} kg)</strong></span>
+          </label>
+        </div>
+
+        <table class="plates-config-table">
+          <thead><tr><th>Skive (kg)</th><th>Farve</th><th>Antal par på platformen</th></tr></thead>
+          <tbody>
+            ${st.plates.map((p, idx) => `
+              <tr>
+                <td><strong>${String(p.weight).replace('.', ',')} kg</strong></td>
+                <td>
+                  <input type="color" class="plate-color-picker" data-plate-color="${idx}" value="${p.color}" />
+                </td>
+                <td>
+                  <input type="number" min="0" max="25" class="tbl-inp inp-xs" data-plate-idx="${idx}" value="${p.pairs}" />
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  slot.querySelectorAll('[data-theme-choice]').forEach(btn => {
     btn.onclick = () => {
       const chosen = btn.dataset.themeChoice === 'light' ? 'light' : 'dark';
-      store.update(s2 => {
-        s2.settings.theme = chosen;
-      });
-      renderSetupView(container, store);
+      store.update(s2 => { s2.settings.theme = chosen; });
+      rerender();
     };
   });
 
-  // Realtime auto-save på alle generelle stævnefelter
-  const saveBasicRealtime = () => {
+  const saveAllGeneralRealtime = () => {
     store.updateRealtime(s2 => {
-      const nameVal = container.querySelector('#set-name').value.trim();
+      const nameVal = slot.querySelector('#set-name').value.trim();
       if (nameVal) s2.meetName = nameVal;
-      s2.settings.formula = container.querySelector('#set-formula').value;
-      s2.settings.barWeight = parseFloat(container.querySelector('#set-bar').value) || 20;
-      s2.settings.collarWeight = parseFloat(container.querySelector('#set-collar').value) || 2.5;
-      s2.settings.useCollars = container.querySelector('#set-use-collars').checked;
-      s2.settings.showBodyweightOnPublic = container.querySelector('#set-show-bw').checked;
-      s2.settings.showWeightClassesOnPublic = container.querySelector('#set-show-wc').checked;
+      s2.settings.formula = slot.querySelector('#set-formula').value;
+      s2.settings.barWeight = parseFloat(slot.querySelector('#set-bar').value) || 20;
+      s2.settings.collarWeight = parseFloat(slot.querySelector('#set-collar').value) || 2.5;
+      s2.settings.useCollars = slot.querySelector('#set-use-collars').checked;
+      s2.settings.showBodyweightOnPublic = slot.querySelector('#set-show-bw').checked;
+      s2.settings.showWeightClassesOnPublic = slot.querySelector('#set-show-wc').checked;
     });
+
+    const sumLbl = slot.querySelector('#lbl-empty-bar-sum');
+    if (sumLbl) {
+      const stNow = store.state.settings;
+      const sum = Number(stNow.barWeight || 20) + (stNow.useCollars ? Number(stNow.collarWeight || 2.5) * 2 : 0);
+      sumLbl.textContent = stNow.useCollars
+        ? `(Startvægt m. låse = ${String(sum).replace('.', ',')} kg)`
+        : `(Kun stang uden låse = ${String(sum).replace('.', ',')} kg)`;
+    }
+
     const topSelectOpt = document.querySelector(`#topbar-meet-select option[value="${s.id}"]`);
     if (topSelectOpt) {
       topSelectOpt.textContent = `${store.state.meetName} (${store.state.lifters.length})`;
@@ -216,14 +219,13 @@ export function renderSetupView(container, store) {
   };
 
   ['#set-name', '#set-bar', '#set-collar'].forEach(sel => {
-    container.querySelector(sel)?.addEventListener('input', saveBasicRealtime);
+    slot.querySelector(sel)?.addEventListener('input', saveAllGeneralRealtime);
   });
   ['#set-formula', '#set-use-collars', '#set-show-bw', '#set-show-wc'].forEach(sel => {
-    container.querySelector(sel)?.addEventListener('change', saveBasicRealtime);
+    slot.querySelector(sel)?.addEventListener('change', saveAllGeneralRealtime);
   });
 
-  // Realtime auto-save på skiver og skivefarver
-  container.querySelectorAll('[data-plate-idx]').forEach(inp => {
+  slot.querySelectorAll('[data-plate-idx]').forEach(inp => {
     inp.addEventListener('input', () => {
       const idx = Number(inp.dataset.plateIdx);
       store.updateRealtime(s2 => {
@@ -233,7 +235,7 @@ export function renderSetupView(container, store) {
     });
   });
 
-  container.querySelectorAll('[data-plate-color]').forEach(inp => {
+  slot.querySelectorAll('[data-plate-color]').forEach(inp => {
     inp.addEventListener('input', () => {
       const idx = Number(inp.dataset.plateColor);
       store.updateRealtime(s2 => {
@@ -243,121 +245,246 @@ export function renderSetupView(container, store) {
     });
   });
 
-  const runLiveCloudCheck = async (cloudConfig) => {
-    const slot = container.querySelector('#cloud-status-slot');
-    if (!cloudConfig.enabled) {
-      lastCloudCheckStatus = null;
-      if (slot) slot.innerHTML = `<div class="cloud-check-banner cloud-check-idle">⚪ Cloud Sync er slået fra — appen kører kun lokalt i denne browser.</div>`;
-      return;
-    }
-
-    lastCloudCheckStatus = { state: 'checking' };
-    if (slot) slot.innerHTML = `<div class="cloud-check-banner cloud-check-pending">⏳ Tjekker om der er hul igennem til Firebase…</div>`;
-
-    const res = await store.sync.testConnection(cloudConfig);
-    lastCloudCheckStatus = {
-      state: res.ok ? 'ok' : 'err',
-      message: res.message,
-      roomCode: cloudConfig.roomCode
-    };
-
-    if (res.ok) {
-      store.sync.connectFirebase(cloudConfig);
-      await store.sync.pushToFirebase(store.state);
-    }
-
-    const currentSlot = container.querySelector('#cloud-status-slot');
-    if (currentSlot) {
-      currentSlot.innerHTML = res.ok
-        ? `<div class="cloud-check-banner cloud-check-ok">🟢 ${res.message}</div>`
-        : `<div class="cloud-check-banner cloud-check-err">🔴 ${res.message}</div>`;
-    }
-  };
-
-  if (s.cloud.enabled && (!lastCloudCheckStatus || lastCloudCheckStatus.roomCode !== s.cloud.roomCode)) {
-    runLiveCloudCheck(s.cloud);
-  }
-
-  container.querySelectorAll('[data-switch-meet]').forEach(btn => {
-    btn.onclick = () => {
-      lastCloudCheckStatus = null;
-      store.switchMeet(btn.dataset.switchMeet);
-    };
-  });
-
-  container.querySelectorAll('[data-del-meet]').forEach(btn => {
-    btn.onclick = () => {
-      if (!confirm('Er du sikker på, at du vil slette dette stævne permanent?')) return;
-      store.deleteMeet(btn.dataset.delMeet);
-    };
-  });
-
-  container.querySelector('#btn-create-meet-copy').onclick = () => {
-    const name = prompt('Navn på nyt stævne:', `VIH Stævne ${new Date().getFullYear()}`);
-    if (!name) return;
-    lastCloudCheckStatus = null;
-    store.createNewMeet({ meetName: name, copySettings: true, withSampleData: false });
-  };
-
-  container.querySelector('#btn-create-meet-clean').onclick = () => {
-    const name = prompt('Navn på nyt stævne:', `VIH Stævne ${new Date().getFullYear()}`);
-    if (!name) return;
-    lastCloudCheckStatus = null;
-    store.createNewMeet({ meetName: name, copySettings: false, withSampleData: false });
-  };
-
-  container.querySelector('#btn-reset-plate-colors').onclick = () => {
+  slot.querySelector('#btn-reset-plate-colors').onclick = () => {
     store.update(s2 => {
       s2.settings.plates.forEach((p, idx) => {
         if (DEFAULT_PLATES[idx]) p.color = DEFAULT_PLATES[idx].color;
       });
     });
-    renderSetupView(container, store);
+    rerender();
   };
+}
 
-  container.querySelector('#btn-save-cloud').onclick = () => {
-    const newCloud = {
-      enabled: container.querySelector('#cld-enabled').checked,
-      databaseUrl: container.querySelector('#cld-url').value.trim(),
-      roomCode: container.querySelector('#cld-room').value.trim() || 'vih-1',
-      secretToken: container.querySelector('#cld-token').value.trim()
-    };
-    store.update(s2 => {
-      s2.cloud = newCloud;
-    }, false);
+function renderCloudSyncTab(slot, store) {
+  const s = store.state;
+  const conn = store.sync.connectionStatus || { state: 'off', message: 'Lokal tilstand' };
 
-    if (!newCloud.enabled) {
-      store.sync.disconnectFirebase();
+  const stateMeta = {
+    online: {
+      cls: 'hero-online',
+      badge: 'HUL IGENNEM • ONLINE',
+      headline: 'Live-forbindelse til Firebase er aktiv',
+      sub: conn.message || 'Alle dommer-iPads, Weigh-in og Projektorskærm synkroniserer i realtid.'
+    },
+    connecting: {
+      cls: 'hero-connecting',
+      badge: 'FORBINDER…',
+      headline: 'Tester forbindelse til databasen…',
+      sub: 'Vent et øjeblik mens skrive- og læseadgang verificeres.'
+    },
+    error: {
+      cls: 'hero-error',
+      badge: 'FORBINDELSESFEJL',
+      headline: 'Ingen hul igennem til Firebase',
+      sub: conn.message || 'Tjek Database URL og Sikkerheds-token herunder.'
+    },
+    off: {
+      cls: 'hero-off',
+      badge: 'OFFLINE • LOKAL TILSTAND',
+      headline: 'Cloud Sync er slået fra for dette stævne',
+      sub: 'Stævnet gemmes sikkert i denne browser. Slå Cloud Sync til herunder når eksterne iPads skal kobles på.'
     }
-    runLiveCloudCheck(newCloud);
+  }[conn.state || 'off'];
+
+  const lastSyncStr = conn.lastSyncedAt
+    ? new Date(conn.lastSyncedAt).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '—';
+
+  slot.innerHTML = `
+    <div class="cloud-tab-layout">
+      <!-- Lækkert visuelt "Hul igennem" Status-Hero kort -->
+      <div class="card cloud-hero-card ${stateMeta.cls}">
+        <div class="cloud-hero-top">
+          <div>
+            <span class="cloud-hero-badge">
+              <span class="cloud-pulse-dot"></span>
+              ${stateMeta.badge}
+            </span>
+            <h2 class="cloud-hero-title">${stateMeta.headline}</h2>
+            <p class="cloud-hero-sub">${escapeAttr(stateMeta.sub)}</p>
+          </div>
+
+          <!-- Visuel node-illustration: Styrepult <-> Firebase <-> iPads -->
+          <div class="cloud-topology">
+            <div class="topo-node">
+              <span class="topo-icon">💻</span>
+              <small>Styrepult</small>
+            </div>
+            <div class="topo-line ${conn.state === 'online' ? 'line-live' : (conn.state === 'error' ? 'line-err' : '')}"></div>
+            <div class="topo-node topo-db-node">
+              <span class="topo-icon">☁️</span>
+              <small>Firebase</small>
+            </div>
+            <div class="topo-line ${conn.state === 'online' ? 'line-live' : (conn.state === 'error' ? 'line-err' : '')}"></div>
+            <div class="topo-node">
+              <span class="topo-icon">📱</span>
+              <small>iPads & Projektor</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="cloud-metrics-grid">
+          <div class="cloud-metric-box">
+            <span class="metric-label">Svartid (Ping)</span>
+            <strong class="metric-val">${conn.state === 'online' && conn.latencyMs !== null ? `${conn.latencyMs} ms` : '—'}</strong>
+          </div>
+          <div class="cloud-metric-box">
+            <span class="metric-label">Aktivt Stævnerum</span>
+            <strong class="metric-val">${escapeAttr(s.cloud.roomCode || '—')}</strong>
+          </div>
+          <div class="cloud-metric-box">
+            <span class="metric-label">Sikkerhed</span>
+            <strong class="metric-val">${s.cloud.secretToken ? '🔒 Token-beskyttet' : '🔓 Uden token'}</strong>
+          </div>
+          <div class="cloud-metric-box">
+            <span class="metric-label">Senest synkroniseret</span>
+            <strong class="metric-val">${lastSyncStr}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Konfigurationskort -->
+      <div class="card">
+        <h2>⚙️ Firebase Database-indstillinger (${escapeAttr(s.meetName)})</h2>
+        <p class="muted" style="margin:0.2rem 0 1rem">
+          Du behøver kun indtaste URL og token her på hovedcomputeren — alle iPads får automatisk forbindelsen med, når de scanner QR-koderne under <strong>Skærme</strong>.
+        </p>
+
+        <div class="form-row">
+          <label class="checkbox-card-row">
+            <input type="checkbox" id="cld-enabled" ${s.cloud.enabled ? 'checked' : ''} />
+            <span>
+              <strong>Aktivér Realtime Cloud Sync for dette stævne</strong>
+              <small class="muted" style="display:block">Synkroniserer dommerlys, vægtvalg, weigh-in og projektor live på tværs af enheder</small>
+            </span>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>Firebase Realtime Database URL</label>
+          <input type="url" id="cld-url" placeholder="https://dit-projekt-default-rtdb.europe-west1.firebasedatabase.app" value="${escapeAttr(s.cloud.databaseUrl)}" />
+        </div>
+
+        <div class="form-row-inline">
+          <div>
+            <label>Stævne-rumkode</label>
+            <input type="text" id="cld-room" value="${escapeAttr(s.cloud.roomCode)}" />
+          </div>
+          <div>
+            <label>Sikkerheds-token (Database secret)</label>
+            <input type="password" id="cld-token" placeholder="Indsæt Database secret" value="${escapeAttr(s.cloud.secretToken)}" />
+          </div>
+        </div>
+
+        <div class="btn-row mt-sm" style="justify-content:space-between">
+          <div class="btn-row">
+            <button type="button" class="btn btn-good" id="btn-save-cloud">✓ Gem & Test forbindelse</button>
+            <button type="button" class="btn btn-outline" id="btn-retest-cloud">↻ Test ping nu</button>
+          </div>
+          <button type="button" class="btn btn-outline text-danger" id="btn-wipe-cloud">🗑 Slet sky-data (GDPR)</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  slot.querySelector('#btn-save-cloud').onclick = async () => {
+    const newCloud = {
+      enabled: slot.querySelector('#cld-enabled').checked,
+      databaseUrl: slot.querySelector('#cld-url').value.trim(),
+      roomCode: slot.querySelector('#cld-room').value.trim() || 'vih-1',
+      secretToken: slot.querySelector('#cld-token').value.trim()
+    };
+    store.update(s2 => { s2.cloud = newCloud; }, false);
+    if (!newCloud.enabled) {
+      store.sync.disconnectFirebase(true);
+      renderCloudSyncTab(slot, store);
+      return;
+    }
+    renderCloudSyncTab(slot, store);
+    const res = await store.sync.testConnection(newCloud);
+    if (res.ok) {
+      store.sync.connectFirebase(newCloud);
+      await store.sync.pushToFirebase(store.state);
+    }
+    renderCloudSyncTab(slot, store);
   };
 
-  container.querySelector('#btn-retest-cloud').onclick = () => {
+  slot.querySelector('#btn-retest-cloud').onclick = async () => {
     const candidateCloud = {
       enabled: true,
-      databaseUrl: container.querySelector('#cld-url').value.trim(),
-      roomCode: container.querySelector('#cld-room').value.trim() || 'vih-1',
-      secretToken: container.querySelector('#cld-token').value.trim()
+      databaseUrl: slot.querySelector('#cld-url').value.trim(),
+      roomCode: slot.querySelector('#cld-room').value.trim() || 'vih-1',
+      secretToken: slot.querySelector('#cld-token').value.trim()
     };
-    runLiveCloudCheck(candidateCloud);
+    store.sync.setStatus({ state: 'connecting', message: 'Måler svartid til Firebase…' });
+    renderCloudSyncTab(slot, store);
+    await store.sync.testConnection(candidateCloud);
+    renderCloudSyncTab(slot, store);
   };
 
-  container.querySelector('#btn-wipe-cloud').onclick = async () => {
-    if (!confirm('Er du sikker på, at du vil slette dette stævnes data fra skyen?')) return;
+  slot.querySelector('#btn-wipe-cloud').onclick = async () => {
+    if (!confirm('Er du sikker på, at du vil slette dette stævnes data fra Firebase-skyen? (Din lokale kopi på computeren bevares).')) return;
     await store.sync.clearCloudData(store.state.cloud);
-    const slot = container.querySelector('#cloud-status-slot');
-    if (slot) slot.innerHTML = `<div class="cloud-check-banner cloud-check-idle">🗑 Data for rummet (${store.state.cloud.roomCode}) er slettet fra Firebase.</div>`;
+    store.sync.setStatus({
+      state: store.state.cloud.enabled ? 'online' : 'off',
+      message: `Data for rummet "${store.state.cloud.roomCode}" er slettet fra skyen.`
+    });
+    renderCloudSyncTab(slot, store);
   };
+}
 
-  container.querySelector('#btn-export-json').onclick = () => {
+function renderBackupTab(slot, store) {
+  const s = store.state;
+  const groups = store.getGroups();
+  const updatedStr = s.updatedAt
+    ? new Date(s.updatedAt).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'medium' })
+    : 'Lige nu';
+
+  slot.innerHTML = `
+    <div class="setup-two-col-layout">
+      <div class="card">
+        <h2>⬇ Eksportér sikkerhedskopi (JSON)</h2>
+        <p class="muted" style="margin:0.2rem 0 1rem">
+          Alt i appen gemmes automatisk i browserens <code>localStorage</code> ved hvert klik. Download gerne en JSON-fil før og efter stævnet som ekstra sikkerhed.
+        </p>
+
+        <div class="backup-summary-box">
+          <div class="backup-stat-row"><span>Stævnenavn:</span> <strong>${escapeAttr(s.meetName)}</strong></div>
+          <div class="backup-stat-row"><span>Tilmeldte løftere:</span> <strong>${s.lifters.length} løftere (${groups.length} grupper)</strong></div>
+          <div class="backup-stat-row"><span>Programpunkter:</span> <strong>${(s.schedule || []).length} punkter</strong></div>
+          <div class="backup-stat-row"><span>Sidst gemt lokalt:</span> <strong>${updatedStr}</strong></div>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-lg" style="width:100%;margin-top:1rem" id="btn-export-json">
+          ⬇ Download JSON Backup (${escapeAttr(s.meetName)})
+        </button>
+      </div>
+
+      <div class="card">
+        <h2>⬆ Indlæs / Gendan fra JSON-fil</h2>
+        <p class="muted" style="margin:0.2rem 0 1rem">
+          Indlæs en tidligere eksporteret stævnefil. Den oprettes sikkert som et selvstændigt stævne i din stævneliste øverst til venstre, så du ikke overskriver noget ved et uheld.
+        </p>
+
+        <label class="backup-dropzone file-btn">
+          <span class="dropzone-icon">📂</span>
+          <strong>Klik her for at vælge en JSON-backupfil</strong>
+          <small class="muted">Understøtter .json eksporteret fra VIH Powerlifting Live</small>
+          <input type="file" id="inp-import-json" accept=".json" hidden />
+        </label>
+      </div>
+    </div>
+  `;
+
+  slot.querySelector('#btn-export-json').onclick = () => {
     const blob = new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${store.state.meetName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-backup.json`;
+    a.download = `${store.state.meetName.toLowerCase().replace(/[^a-z0-9æøå]+/gi, '-')}-backup.json`;
     a.click();
   };
 
-  container.querySelector('#inp-import-json').onchange = (e) => {
+  slot.querySelector('#inp-import-json').onchange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();

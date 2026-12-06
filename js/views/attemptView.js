@@ -4,12 +4,18 @@ export function renderAttemptView(container, store) {
   const s = store.state;
   const now = Date.now();
 
-  const pendingItems = s.nextAttemptQueue.filter(item => !item.confirmed || (now - (item.expiresAt - 60000)) < 90000);
+  const pendingItems = s.nextAttemptQueue.filter(item => {
+    const lifter = s.lifters.find(l => l.id === item.lifterId);
+    if (!lifter) return false;
+    const { statuses } = getDisciplineData(lifter, item.discipline);
+    if (statuses[item.nextRound] !== 'pending') return false;
+    return !item.confirmed || (now - (item.expiresAt - 60000)) < 90000;
+  });
+
   const groupLifters = s.lifters.filter(l => Number(l.group) === Number(s.currentGroup));
   const active = store.getCurrentAttempt();
   const isDL = s.currentDiscipline === 'DL';
 
-  // Løftere i gruppen der har et afventende DL3 og kan bruge deres 2 taktiske dødløft-ændringer
   const dl3ChangeableLifters = isDL
     ? groupLifters.filter(l => l.dlStatus[2] === 'pending' && Number(l.dl[2]) > 0 && (l.dlStatus[1] === 'good' || l.dlStatus[1] === 'bad' || l.dlStatus[1] === 'skip'))
     : [];
@@ -17,7 +23,7 @@ export function renderAttemptView(container, store) {
   container.innerHTML = `
     <div class="attempt-screen">
       <div class="card">
-        <h2>Vælg din næste vægt — Gruppe 0${s.currentGroup} (${s.currentDiscipline})</h2>
+        <h2>Vælg din næste vægt — G${s.currentGroup} (${s.currentDiscipline})</h2>
         <p class="muted">Tryk på din næste ønskede vægt inden 60 sekunder efter dit løft.</p>
       </div>
 
@@ -25,25 +31,30 @@ export function renderAttemptView(container, store) {
         ${pendingItems.length > 0 ? pendingItems.map(item => {
           const secLeft = Math.max(0, Math.ceil((item.expiresAt - now) / 1000));
           const { minNext, options } = getNextAttemptOptions(item.lastWeight, item.lastOutcome);
+          const hasChosen = item.confirmed && item.selectedWeight !== null && item.selectedWeight !== undefined;
+          const isAuto = !item.confirmed && item.autoAssigned && item.selectedWeight;
+
           return `
-            <div class="card attempt-picker-card ${item.confirmed ? 'attempt-confirmed' : ''}">
+            <div class="card attempt-picker-card ${hasChosen ? 'attempt-confirmed' : ''}">
               <div class="attempt-card-head">
                 <div>
-                  <span class="lot-badge">Lot ${item.lot}</span>
+                  <span class="lot-badge">G${s.currentGroup} • Lot ${item.lot}</span>
                   <h3>${item.lifterName}</h3>
                   <span class="muted">Sidste løft: ${item.lastWeight.toFixed(1)} kg (${item.lastOutcome === 'good' ? 'Godkendt ✓' : 'Underkendt ✕'}) → Vælger <strong>${item.discipline}${item.nextRound + 1}</strong></span>
                 </div>
                 <div class="attempt-status-right">
-                  ${item.confirmed
-                    ? `<span class="confirmed-pill">Valgt: ${item.selectedWeight.toFixed(1)} kg ✓</span>`
-                    : `<span class="timer-pill ${secLeft <= 15 ? 'clock-urgent' : ''}">${secLeft}s tilbage</span>`
+                  ${hasChosen
+                    ? `<span class="confirmed-pill">Valgt: ${Number(item.selectedWeight).toFixed(1)} kg ✓</span>`
+                    : isAuto
+                      ? `<span class="timer-pill">Tid udløbet → Sat til ${Number(item.selectedWeight).toFixed(1)} kg</span>`
+                      : `<span class="timer-pill ${secLeft <= 15 ? 'clock-urgent' : ''}">${secLeft}s tilbage</span>`
                   }
                 </div>
               </div>
 
               <div class="weight-buttons-row">
                 ${options.map(w => `
-                  <button class="btn weight-choice-btn ${item.selectedWeight === w && item.confirmed ? 'btn-good' : 'btn-outline'}"
+                  <button class="btn weight-choice-btn ${(hasChosen || isAuto) && Number(item.selectedWeight) === w ? 'btn-good' : 'btn-outline'}"
                     data-pick="${item.lifterId}:${item.discipline}:${item.nextRound}:${w}">
                     ${w % 1 === 0 ? w : w.toFixed(1)}
                   </button>
@@ -54,7 +65,7 @@ export function renderAttemptView(container, store) {
           `;
         }).join('') : `
           <div class="card empty-attempt-box">
-            <h3>Ingen løftere i 60-sekunders køen lige nu</h3>
+            <h3>Ingen løftere venter på at vælge vægt lige nu</h3>
             <p class="muted">Så snart et 1. eller 2. forsøg er bedømt, dukker løfterens navn og vægtknapper automatisk op her!</p>
           </div>
         `}
@@ -87,7 +98,7 @@ export function renderAttemptView(container, store) {
       ` : ''}
 
       <div class="card manual-change-box">
-        <h3>Ændr åbningsvægt (1. forsøg) i Gruppe 0${s.currentGroup}</h3>
+        <h3>Ændr åbningsvægt (1. forsøg) i G${s.currentGroup}</h3>
         <div class="manual-change-controls">
           <select id="manual-lifter-select">
             <option value="">— Vælg løfter —</option>

@@ -1,5 +1,6 @@
 export const FORMULAS = {
   dots: {
+    shortName: 'DOTS',
     name: 'DOTS (Moderne standard)',
     calculate(sex, bw, total) {
       if (!bw || bw <= 0 || !total || total <= 0) return 0;
@@ -13,6 +14,7 @@ export const FORMULAS = {
     }
   },
   ipfgl: {
+    shortName: 'IPF GL',
     name: 'IPF GL Points (Goodlift)',
     calculate(sex, bw, total) {
       if (!bw || bw <= 0 || !total || total <= 0) return 0;
@@ -25,6 +27,7 @@ export const FORMULAS = {
     }
   },
   wilks: {
+    shortName: 'Wilks',
     name: 'Wilks (Klassisk / PowerliftingLive)',
     calculate(sex, bw, total) {
       if (!bw || bw <= 0 || !total || total <= 0) return 0;
@@ -54,6 +57,16 @@ export function getWeightClass(sex, bw, customClasses = DEFAULT_WEIGHT_CLASSES) 
   return `+${max} kg ${sex === 'F' ? 'Kvinder' : 'Mænd'}`;
 }
 
+export function getWeightClassSortOrder(sex, bw, customClasses = DEFAULT_WEIGHT_CLASSES) {
+  const sexOffset = sex === 'F' ? 0 : 1000;
+  if (!bw || bw <= 0) return sexOffset + 999;
+  const classes = customClasses[sex] || DEFAULT_WEIGHT_CLASSES[sex] || DEFAULT_WEIGHT_CLASSES.M;
+  for (let i = 0; i < classes.length; i++) {
+    if (bw <= classes[i]) return sexOffset + classes[i];
+  }
+  return sexOffset + 500;
+}
+
 export function computeLifterStats(lifter, formulaKey = 'dots') {
   const bestOf = (arr, statuses) => {
     let best = 0;
@@ -78,11 +91,24 @@ export function computeLifterStats(lifter, formulaKey = 'dots') {
   const total = isDisqualified ? 0 : (bestSQ + bestBP + bestDL);
 
   const forecastLift = (arr, statuses) => {
-    let best = bestOf(arr, statuses);
-    for (let i = 2; i >= 0; i--) {
-      if (statuses[i] === 'pending' && Number(arr[i]) > best) best = Number(arr[i]);
+    let projected = bestOf(arr, statuses);
+    for (let i = 0; i < 3; i++) {
+      if (statuses[i] === 'pending') {
+        const explicitW = Number(arr[i]) || 0;
+        if (explicitW > 0) {
+          if (explicitW > projected) projected = explicitW;
+        } else if (i > 0 && (statuses[i - 1] === 'good' || statuses[i - 1] === 'bad')) {
+          // Når forrige løft er bedømt, men løfteren endnu ikke har meldt næste vægt ind,
+          // regner Forecast med minimums-næstevægten (+2,5 kg ved godkendt / samme vægt ved underkendt)
+          const prevW = Number(arr[i - 1]) || 0;
+          if (prevW > 0) {
+            const minNext = statuses[i - 1] === 'good' ? prevW + 2.5 : prevW;
+            if (minNext > projected) projected = minNext;
+          }
+        }
+      }
     }
-    return best;
+    return projected;
   };
 
   const fSQ = bombedOut(lifter.sqStatus) ? 0 : forecastLift(lifter.sq, lifter.sqStatus);
@@ -94,15 +120,24 @@ export function computeLifterStats(lifter, formulaKey = 'dots') {
   const points = total > 0 ? formula.calculate(lifter.sex, lifter.bw, total) : 0;
   const forecastPoints = forecastTotal > 0 ? formula.calculate(lifter.sex, lifter.bw, forecastTotal) : 0;
 
+  const dotsPoints = total > 0 ? FORMULAS.dots.calculate(lifter.sex, lifter.bw, total) : 0;
+  const forecastDotsPoints = forecastTotal > 0 ? FORMULAS.dots.calculate(lifter.sex, lifter.bw, forecastTotal) : 0;
+
   return {
     bestSQ,
     bestBP,
     bestDL,
+    fSQ,
+    fBP,
+    fDL,
     total,
     points,
+    dotsPoints,
     forecastTotal,
     forecastPoints,
+    forecastDotsPoints,
     isDisqualified,
-    weightClass: getWeightClass(lifter.sex, lifter.bw)
+    weightClass: getWeightClass(lifter.sex, lifter.bw),
+    weightClassOrder: getWeightClassSortOrder(lifter.sex, lifter.bw)
   };
 }

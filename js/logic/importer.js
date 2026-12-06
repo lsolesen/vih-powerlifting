@@ -111,7 +111,8 @@ export function createLifter({
   sq1 = 60,
   bp1 = 40,
   dl1 = 80,
-  note = ''
+  note = '',
+  weighedIn = false
 }) {
   return {
     id: id || `lifter_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -129,6 +130,7 @@ export function createLifter({
     sqStatus: [Number(sq1) > 0 ? 'pending' : 'skip', 'pending', 'pending'],
     bpStatus: [Number(bp1) > 0 ? 'pending' : 'skip', 'pending', 'pending'],
     dlStatus: [Number(dl1) > 0 ? 'pending' : 'skip', 'pending', 'pending'],
+    weighedIn: Boolean(weighedIn),
     note,
     active: true
   };

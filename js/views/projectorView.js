@@ -1,10 +1,119 @@
 import { computeLifterStats } from '../logic/formulas.js';
 import { getQueueForGroup } from '../logic/order.js';
+import { renderResultsView } from './resultsView.js';
 
 export function renderProjectorView(container, store) {
   const s = store.state;
+
+  if (s.projectorMode === 'schedule') {
+    renderProjectorScheduleMode(container, store);
+    return;
+  }
+
+  if (s.projectorMode === 'results') {
+    renderResultsView(container, store, { embeddedOnProjector: true, isExternalScreen: true });
+    return;
+  }
+
+  renderProjectorCompetitionMode(container, store);
+}
+
+function renderProjectorScheduleMode(container, store) {
+  const s = store.state;
+  const nowClock = new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+  const roundCountdownSec = s.roundCountdownEnd ? Math.max(0, Math.ceil((s.roundCountdownEnd - Date.now()) / 1000)) : 0;
+
+  const fmtCountdown = (sec) => {
+    const m = Math.floor(sec / 60);
+    const r = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  };
+
+  const renderGroupLiftersSub = (groupsArr, isWeighin) => {
+    if (!Array.isArray(groupsArr) || groupsArr.length === 0) return '';
+    return groupsArr.map(gNum => {
+      const liftersInG = s.lifters.filter(l => Number(l.group) === Number(gNum));
+      if (liftersInG.length === 0) return '';
+      const namesHtml = liftersInG.map(l => {
+        if (isWeighin && l.weighedIn) {
+          return `<span class="sch-lifter-chip chip-weighed">✓ ${l.name}</span>`;
+        }
+        return `<span class="sch-lifter-chip">${l.name}</span>`;
+      }).join('');
+      return `
+        <div class="sch-group-block">
+          <span class="sch-group-tag">G${gNum}:</span>
+          <div class="sch-lifter-names">${namesHtml}</div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  container.innerHTML = `
+    <div class="projector-screen proj-schedule-screen">
+      <div class="proj-schedule-header card">
+        <div>
+          <div class="proj-meet-label">DAGENS PROGRAM & GRUPPER</div>
+          <h1 class="proj-schedule-title">${s.meetName}</h1>
+        </div>
+        <div class="proj-clock-box">
+          <span class="muted">Klokken er</span>
+          <strong class="proj-wall-clock">${nowClock}</strong>
+        </div>
+      </div>
+
+      <div class="proj-schedule-list">
+        ${(() => {
+          const fullList = s.schedule || [];
+          const activeIdx = store.getEffectiveActiveScheduleIndex(fullList);
+          const upcoming = fullList
+            .map((item, idx) => ({ item, idx }))
+            .filter(({ item, idx }) => !store.isScheduleItemPast(item, idx, fullList));
+
+          if (upcoming.length === 0) {
+            return `
+              <div class="card muted" style="text-align:center; padding:2.5rem; font-size:1.3rem;">
+                Alle punkter i dagens program er gennemført.
+              </div>
+            `;
+          }
+
+          return upcoming.map(({ item, idx }, visiblePos) => {
+            const isHighlight = (activeIdx !== -1 && idx === activeIdx) || (activeIdx === -1 && visiblePos === 0);
+            const typeClass = `sch-type-${item.type || 'break'}`;
+
+            return `
+              <div class="proj-schedule-item ${typeClass} ${isHighlight ? 'sch-item-active' : ''}">
+                <div class="sch-time-col">${item.time || '—'}</div>
+                <div class="sch-body-col">
+                  <div class="sch-title-row">
+                    <span class="sch-item-title">${item.title}</span>
+                    ${item.type === 'weighin' ? '<span class="sch-badge badge-wi">⚖️ Weigh-in</span>' : ''}
+                    ${item.type === 'lift' ? `<span class="sch-badge badge-lift">${item.discipline}</span>` : ''}
+                    ${isHighlight ? `<span class="sch-badge badge-now">${activeIdx === idx ? 'IGANG NU' : 'NÆSTE PUNKT'}</span>` : ''}
+                  </div>
+                  ${renderGroupLiftersSub(item.groups, item.type === 'weighin')}
+                </div>
+              </div>
+            `;
+          }).join('');
+        })()}
+      </div>
+
+      ${roundCountdownSec > 0 ? `
+        <div class="proj-corner-countdown">
+          <div class="cd-label">NÆSTE RUNDE STARTER ${s.roundCountdownLabel ? `(${s.roundCountdownLabel})` : ''}</div>
+          <div class="cd-digits">${fmtCountdown(roundCountdownSec)}</div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderProjectorCompetitionMode(container, store) {
+  const s = store.state;
   const showBW = Boolean(s.settings.showBodyweightOnPublic);
-  const showWC = s.settings.showWeightClassesOnPublic !== false;
+  const showWC = Boolean(s.settings.showWeightClassesOnPublic);
 
   const queue = store.getCurrentQueue();
   const active = queue[0] || null;
@@ -24,7 +133,7 @@ export function renderProjectorView(container, store) {
 
   const byClass = new Map();
   for (const item of enriched) {
-    const key = showWC ? item.stats.weightClass : `Gruppe 0${s.currentGroup}`;
+    const key = showWC ? item.stats.weightClass : `G${s.currentGroup}`;
     if (!byClass.has(key)) byClass.set(key, []);
     byClass.get(key).push(item);
   }
@@ -50,6 +159,13 @@ export function renderProjectorView(container, store) {
   }
 
   const timerSec = s.liftTimerEnd ? Math.max(0, Math.ceil((s.liftTimerEnd - Date.now()) / 1000)) : null;
+  const roundCountdownSec = s.roundCountdownEnd ? Math.max(0, Math.ceil((s.roundCountdownEnd - Date.now()) / 1000)) : 0;
+
+  const fmtCountdown = (sec) => {
+    const m = Math.floor(sec / 60);
+    const r = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  };
 
   const spotlightLifter = revealed
     ? {
@@ -155,7 +271,7 @@ export function renderProjectorView(container, store) {
     <div class="projector-screen">
       <div class="projector-top-stage ${revealed ? 'stage-revealed' : ''}">
         <div class="projector-spotlight">
-          <div class="proj-meet-label">${s.meetName} • Gruppe 0${s.currentGroup} • ${s.currentDiscipline === 'SQ' ? 'SQUAT' : (s.currentDiscipline === 'BP' ? 'BÆNKPRES' : 'DØDLØFT')}</div>
+          <div class="proj-meet-label">${s.meetName} • G${s.currentGroup} • ${s.currentDiscipline === 'SQ' ? 'SQUAT' : (s.currentDiscipline === 'BP' ? 'BÆNKPRES' : 'DØDLØFT')}</div>
           ${spotlightLifter ? `
             <div class="proj-lifter-name">${spotlightLifter.name}</div>
             <div class="proj-lifter-meta">
@@ -163,7 +279,7 @@ export function renderProjectorView(container, store) {
               <span class="proj-attempt-tag">${spotlightLifter.attemptNumber}. forsøg${spotlightLifter.isReliftEnd ? ' (Omløft)' : ''}</span>
               ${spotlightLifter.showClock ? `<span class="proj-clock ${timerSec <= 15 ? 'clock-urgent' : ''}">${timerSec}s</span>` : ''}
             </div>
-          ` : `<div class="proj-lifter-name">Gruppe 0${s.currentGroup} færdig</div>`}
+          ` : `<div class="proj-lifter-name">${store.getUnchosenAttemptsForGroup(s.currentGroup, s.currentDiscipline).length > 0 ? 'Afventer næste vægtvalg…' : `G${s.currentGroup} færdig`}</div>`}
         </div>
 
         <div class="projector-lights-panel">
@@ -208,7 +324,7 @@ export function renderProjectorView(container, store) {
         </div>
 
         <div class="queue-panel">
-          <div class="queue-header">Næste gruppe (Gruppe 0${nextGroupNum})</div>
+          <div class="queue-header">Næste gruppe (G${nextGroupNum})</div>
           ${nextGroupQueue.slice(0, 5).map((q, idx) => `
             <div class="queue-row">
               <span>${idx + 1}. ${q.lifter.name}</span>
@@ -217,15 +333,26 @@ export function renderProjectorView(container, store) {
           `).join('') || '<div class="muted p-sm">Ingen næste gruppe</div>'}
         </div>
 
-        <div class="queue-panel">
-          <div class="queue-header">Meld næste vægt (60s ur)</div>
-          ${activeAttemptTimers.map(t => `
-            <div class="queue-row">
-              <span>${t.name}</span>
-              <strong class="${t.sec <= 15 ? 'text-danger' : ''}">${t.sec}s</strong>
+        <!-- Nederste højre hjørne: Viser Runde-nedtælling hvis en runde venter på at gå i gang, ellers 60s vægt-indmeldings-ur -->
+        ${roundCountdownSec > 0 ? `
+          <div class="queue-panel round-countdown-panel">
+            <div class="queue-header cd-panel-header">⏱ RUNDEN STARTER ${s.roundCountdownLabel ? `(${s.roundCountdownLabel})` : ''}</div>
+            <div class="round-cd-body">
+              <div class="round-cd-big ${roundCountdownSec <= 60 ? 'text-warning' : ''}">${fmtCountdown(roundCountdownSec)}</div>
+              <div class="muted">G${s.currentGroup} • ${s.currentDiscipline === 'SQ' ? 'Squat' : (s.currentDiscipline === 'BP' ? 'Bænkpres' : 'Dødløft')}</div>
             </div>
-          `).join('') || '<div class="muted p-sm">Alle vægte er meldt ind</div>'}
-        </div>
+          </div>
+        ` : `
+          <div class="queue-panel">
+            <div class="queue-header">Meld næste vægt (60s ur)</div>
+            ${activeAttemptTimers.map(t => `
+              <div class="queue-row">
+                <span>${t.name}</span>
+                <strong class="${t.sec <= 15 ? 'text-danger' : ''}">${t.sec}s</strong>
+              </div>
+            `).join('') || '<div class="muted p-sm">Alle vægte er meldt ind</div>'}
+          </div>
+        `}
       </div>
     </div>
   `;

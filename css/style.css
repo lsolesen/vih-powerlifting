@@ -740,3 +740,1958 @@ kbd { background: var(--subpanel-bg); border: 1px solid var(--border); border-ra
   }
   main.judge-viewport { height: auto; min-height: 100dvh; overflow-y: auto; }
 }
+
+
+/* === v7: Stabil Styrepult, Program-visning, Runde-nedtælling & Weigh-in iPad === */
+.control-divider-v {
+  width: 1px;
+  height: 36px;
+  background: var(--surface-2);
+  align-self: center;
+}
+
+.active-group-indicator {
+  display: inline-flex;
+  align-items: center;
+  height: 35px;
+  padding: 0 0.75rem;
+  border-radius: 6px;
+  background: var(--good-bg);
+  color: var(--good-text);
+  border: 1px solid var(--good);
+  font-size: 0.83rem;
+  font-weight: 800;
+}
+
+.proj-mode-switch {
+  display: inline-flex;
+  background: var(--subpanel-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.proj-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.34rem 0.65rem;
+  border-radius: 5px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.proj-mode-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.countdown-mini-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 35px;
+}
+
+.ref-reveal-tag {
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  background: var(--active-row-bg);
+  color: var(--active-row-text);
+  border: 1px solid var(--active-row-border);
+}
+
+.ondeck-inline {
+  font-size: 0.92rem;
+  margin-left: 0.4rem;
+}
+
+.browsing-notice-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.95rem;
+  margin-bottom: 0.85rem;
+  border-radius: 8px;
+  background: var(--wc-bg);
+  color: var(--wc-text);
+  border: 1px solid var(--primary);
+  font-size: 0.88rem;
+}
+
+.btn-floating-toggle {
+  background: var(--primary) !important;
+  color: #ffffff !important;
+  border-color: var(--primary) !important;
+  font-weight: 800;
+}
+
+/* Projektor Program-skærm */
+.proj-schedule-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.1rem 1.5rem;
+  margin-bottom: 0.2rem;
+}
+.proj-schedule-title {
+  margin: 0.15rem 0 0;
+  font-size: 2.1rem;
+  font-weight: 900;
+}
+.proj-clock-box {
+  text-align: right;
+}
+.proj-wall-clock {
+  display: block;
+  font-size: 2.2rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.proj-schedule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.proj-schedule-item {
+  display: grid;
+  grid-template-columns: 95px 1fr;
+  gap: 1rem;
+  align-items: start;
+  background: var(--surface);
+  border: 1px solid var(--surface-2);
+  border-left: 5px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 1.1rem;
+}
+.proj-schedule-item.sch-type-weighin { border-left-color: #10b981; }
+.proj-schedule-item.sch-type-lift { border-left-color: var(--primary); }
+.proj-schedule-item.sch-item-active {
+  background: var(--active-row-bg);
+  color: var(--active-row-text);
+  border-color: var(--active-row-border);
+  border-left-width: 7px;
+}
+.sch-time-col {
+  font-size: 1.45rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-gold);
+}
+[data-theme="light"] .sch-time-col { color: #b45309; }
+.sch-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+.sch-item-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.sch-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.15rem 0.5rem;
+  border-radius: 99px;
+  text-transform: uppercase;
+}
+.badge-wi { background: var(--good-bg); color: var(--good-text); }
+.badge-lift { background: var(--wc-bg); color: var(--wc-text); }
+.badge-now { background: var(--primary); color: #fff; }
+
+.sch-group-block {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  flex-wrap: wrap;
+}
+.sch-group-tag {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sch-lifter-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.55rem;
+}
+.sch-lifter-chip {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.sch-lifter-chip::after { content: "•"; margin-left: 0.55rem; opacity: 0.4; }
+.sch-lifter-chip:last-child::after { content: ""; margin: 0; }
+.chip-weighed { color: var(--good-text); font-weight: 700; }
+
+/* Runde-nedtælling i nederste højre hjørne på Projektorskærmen */
+.round-countdown-panel {
+  border: 2px solid var(--active-row-border) !important;
+}
+.cd-panel-header {
+  background: #b45309 !important;
+  color: #fff !important;
+}
+.round-cd-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.9rem;
+  text-align: center;
+}
+.round-cd-big {
+  font-size: 2.9rem;
+  font-weight: 950;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.proj-corner-countdown {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  background: #0f172a;
+  color: #ffffff;
+  border: 3px solid #facc15;
+  border-radius: 14px;
+  padding: 0.85rem 1.35rem;
+  box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  z-index: 40;
+}
+.cd-label { font-size: 0.75rem; font-weight: 800; color: #fde047; letter-spacing: 0.05em; }
+.cd-digits { font-size: 2.6rem; font-weight: 950; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+/* Program-editor under Indstillinger */
+.schedule-builder-card { margin-bottom: 1.1rem; }
+.schedule-editor-list { display: flex; flex-direction: column; gap: 0.45rem; }
+.sch-edit-row {
+  display: grid;
+  grid-template-columns: 76px 148px 1.2fr auto 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+}
+.sch-group-toggles { display: flex; gap: 0.28rem; flex-wrap: wrap; }
+.sch-grp-chip {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 0.22rem 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sch-grp-chip.chip-on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.sch-row-actions { display: flex; gap: 0.25rem; justify-content: flex-end; }
+
+/* Weigh-in & Løfter-opslag (iPad Kiosk + Admin Weigh-in fokus) */
+.wi-header-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+.wi-title { margin: 0.25rem 0 0.15rem; font-size: 1.8rem; }
+.wi-progress-box {
+  background: var(--subpanel-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  text-align: center;
+}
+.wi-prog-num { display: block; font-size: 1.55rem; font-weight: 900; color: var(--good); }
+.wi-controls-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.wi-filter-pills { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.wi-search-wrap { margin-left: auto; min-width: 220px; }
+
+.wi-lifters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 0.85rem;
+}
+.wi-lifter-card {
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--surface-2);
+  border-radius: 12px;
+  padding: 0.95rem 1.05rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  transition: transform 0.08s ease, border-color 0.15s ease;
+}
+.wi-lifter-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+.wi-card-ready { border-color: var(--good); background: var(--surface); }
+.wi-card-top { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; }
+.wi-ready-pill { font-size: 0.74rem; font-weight: 800; padding: 0.16rem 0.55rem; border-radius: 99px; }
+.pill-ready { background: var(--good-bg); color: var(--good-text); }
+.pill-waiting { background: var(--subpanel-bg); color: var(--muted); border: 1px solid var(--border); }
+.wi-lifter-name { font-size: 1.22rem; font-weight: 850; }
+.wi-lifts-summary {
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+  background: var(--subpanel-bg);
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+}
+.wi-lifts-summary strong { color: var(--text); }
+.wi-next-line { font-size: 0.86rem; color: var(--muted); }
+
+.modal-xl { width: 760px; }
+.ss-top-inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+.ss-disciplines-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+.ss-disc-col {
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 10px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.ss-disc-col h4 { margin: 0 0 0.2rem; font-size: 0.95rem; color: var(--accent-label); text-transform: uppercase; }
+.ss-attempt-box {
+  padding: 0.45rem;
+  border-radius: 7px;
+  border: 1px solid var(--row-border);
+}
+.ss-attempt-box label { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 700; margin-bottom: 0.28rem; }
+.ss-step-row { display: flex; align-items: center; gap: 0.28rem; }
+.ss-step-row input { width: 100%; text-align: center; font-weight: 800; padding: 0.35rem; }
+.ss-locked-val { font-weight: 800; font-size: 0.95rem; padding: 0.25rem 0; }
+.ss-modal-actions { justify-content: space-between; align-items: center; }
+
+.wi-check-inp { width: 20px; height: 20px; cursor: pointer; accent-color: var(--good); }
+.row-weighed-ok td:first-child { box-shadow: inset 4px 0 0 var(--good); }
+.wi-focus-table input.tbl-inp { font-size: 1rem; padding: 0.45rem 0.55rem; font-weight: 700; }
+
+@media (max-width: 1000px) {
+  .sch-edit-row, .ss-top-inputs, .ss-disciplines-grid {
+    grid-template-columns: 1fr;
+  }
+  .control-divider-v { display: none; }
+}
+
+
+/* === v8: Klikbar QR-kode & Kopiér Link feedback === */
+.qr-copy-trigger {
+  position: relative;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: transform 0.12s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.qr-copy-trigger:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28);
+}
+.qr-copy-trigger:active {
+  transform: scale(0.97);
+}
+.qr-hover-badge {
+  position: absolute;
+  inset: auto 6px 6px 6px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.28rem 0.45rem;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+.qr-copy-trigger:hover .qr-hover-badge,
+.qr-copy-trigger.qr-copied .qr-hover-badge {
+  opacity: 1;
+}
+.qr-copy-trigger.qr-copied {
+  border-color: var(--good) !important;
+  box-shadow: 0 0 0 3px var(--good) !important;
+}
+.qr-copy-trigger.qr-copied .qr-hover-badge {
+  background: var(--good);
+  color: #ffffff;
+}
+
+
+/* === v10: Komprimeret Weigh-in skærm, Ikon-status, Rack-toggle & Dedikeret Program-fane === */
+.setup-span-full {
+  grid-column: 1 / -1;
+}
+.setup-cloud-cols {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.sch-row-current {
+  border-color: var(--good) !important;
+  box-shadow: inset 4px 0 0 var(--good);
+}
+.sch-count-hint {
+  font-size: 0.76rem;
+  align-self: center;
+  margin-left: 0.25rem;
+}
+
+/* Slank, elegant Weigh-in topbar */
+.wi-compact-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.6rem 0.95rem;
+  margin-bottom: 0.85rem;
+  flex-wrap: wrap;
+}
+.wi-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.wi-icon-badge {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.wi-compact-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.wi-session-compact {
+  padding: 0.28rem 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.wi-bar-center {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.wi-grp-pill {
+  border: 1px solid var(--border);
+  background: var(--subpanel-bg);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.3rem 0.72rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.wi-grp-pill:hover {
+  color: var(--text);
+  border-color: var(--primary);
+}
+.wi-grp-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.wi-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-left: auto;
+}
+.wi-search-compact {
+  width: 175px;
+  padding: 0.34rem 0.65rem !important;
+  font-size: 0.85rem !important;
+  border-radius: 999px !important;
+}
+.wi-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.72rem;
+  border-radius: 999px;
+  background: var(--subpanel-bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wi-counter-pill svg { color: var(--good); }
+.wi-counter-pill.counter-all-ready {
+  background: var(--good-bg);
+  border-color: var(--good);
+  color: var(--good-text);
+}
+
+/* Kompakte Weigh-in Løfterkort med rene ikoner */
+.wi-lifters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.65rem;
+}
+.wi-lifter-card {
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--surface-2);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.wi-lifter-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+.wi-lifter-card.wi-card-ready {
+  border-color: var(--good);
+}
+.wi-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.wi-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.wi-grp-tag {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 850;
+  padding: 0.14rem 0.42rem;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+.wi-lifter-name {
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Status-ikon (cirkel / grønt flueben) */
+.wi-status-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+.wi-status-icon.icon-pending {
+  border: 2px solid var(--border);
+  background: transparent;
+}
+.wi-status-icon.icon-ready {
+  background: var(--good);
+  border: 2px solid var(--good);
+  color: #ffffff;
+}
+
+.wi-lifter-card .wi-lifts-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: var(--subpanel-bg);
+  padding: 0.28rem 0.55rem;
+  border-radius: 6px;
+}
+.wi-lifter-card .wi-lifts-summary strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hurtig Weigh-in Modal (Kun Kropsvægt + 1. løft + valgfri Rack-toggle) */
+.wi-modal-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.wi-modal-title-row h3 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.wi-bw-highlight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--subpanel-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.75rem;
+}
+.wi-bw-highlight label {
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.wi-bw-highlight input {
+  width: 155px;
+  font-size: 1.2rem;
+  font-weight: 850;
+  text-align: center;
+}
+
+.wi-openers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+}
+.wi-opener-card {
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 10px;
+  padding: 0.65rem;
+  text-align: center;
+}
+.wi-opener-card label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--accent-label);
+  text-transform: uppercase;
+  margin-bottom: 0.45rem;
+}
+.wi-opener-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.wi-opener-stepper input {
+  width: 100%;
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 850;
+  padding: 0.35rem 0.2rem;
+}
+
+.wi-rack-toggle-wrap {
+  margin-top: 0.75rem;
+}
+.btn-link-toggle {
+  background: none;
+  border: none;
+  color: var(--accent-label);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+.btn-link-toggle:hover {
+  text-decoration: underline;
+}
+.wi-rack-drawer {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 9px;
+}
+
+@media (max-width: 800px) {
+  .wi-openers-grid, .setup-cloud-cols {
+    grid-template-columns: 1fr;
+  }
+  .wi-bar-right {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .wi-search-compact {
+    flex: 1;
+  }
+}
+
+
+/* === v11: Poleret Weigh-in Modal (−/+ knapper med bredt talfelt) + Skjul tjekkede ind toggle === */
+.modal-wi-checkin {
+  width: 640px;
+}
+
+.wi-hide-toggle {
+  border: 1px solid var(--border);
+  background: var(--subpanel-bg);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.32rem 0.78rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.wi-hide-toggle:hover {
+  color: var(--text);
+  border-color: var(--primary);
+}
+.wi-hide-toggle.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.wi-empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 2rem 1.5rem;
+}
+
+/* Rummelig 3-kolonne stepper uden klemte tal */
+.wi-openers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+.wi-opener-card {
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 12px;
+  padding: 0.75rem 0.65rem;
+  text-align: center;
+}
+.wi-opener-card label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 850;
+  color: var(--accent-label);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.55rem;
+}
+.wi-opener-stepper {
+  display: grid;
+  grid-template-columns: 38px minmax(72px, 1fr) 38px;
+  align-items: center;
+  gap: 0.35rem;
+}
+.wi-step-btn {
+  width: 38px;
+  height: 42px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.06s ease;
+}
+.wi-step-btn:hover {
+  border-color: var(--primary);
+  background: var(--surface-2);
+}
+.wi-step-btn:active {
+  transform: scale(0.95);
+}
+
+/* Skjul browserens små op/ned-pile i tal-feltet så 105 / 132.5 står helt rent og centreret! */
+.wi-opener-inp,
+#wi_bw {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.wi-opener-inp::-webkit-outer-spin-button,
+.wi-opener-inp::-webkit-inner-spin-button,
+#wi_bw::-webkit-outer-spin-button,
+#wi_bw::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.wi-opener-inp {
+  width: 100%;
+  min-width: 72px;
+  height: 42px;
+  text-align: center;
+  font-size: 1.25rem !important;
+  font-weight: 900 !important;
+  font-variant-numeric: tabular-nums;
+  padding: 0.25rem 0.3rem !important;
+  border-radius: 8px !important;
+}
+
+@media (max-width: 700px) {
+  .wi-openers-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* === v12: Resultatside, Præmieskammel (Podie), Medaljer & Print-layout === */
+.res-header-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.res-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.res-main-title {
+  margin: 0.15rem 0 0;
+  font-size: 1.95rem;
+  font-weight: 900;
+}
+.results-on-projector .res-main-title {
+  font-size: 2.3rem;
+}
+.res-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+}
+
+.res-controls-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--surface-2);
+}
+.res-toggles-right {
+  margin-left: auto;
+}
+.res-empty-hint {
+  background: var(--wc-bg);
+  color: var(--wc-text);
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.86rem;
+}
+
+.res-section-card {
+  padding: 1rem 1.15rem;
+}
+.res-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+}
+.res-section-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 850;
+  color: var(--accent-label);
+}
+
+/* Top-3 Præmieskammel / Podie */
+.res-podium-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+  align-items: end;
+}
+.podium-card {
+  background: var(--subpanel-bg);
+  border: 1.5px solid var(--surface-2);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.podium-rank-1 {
+  border-color: #eab308;
+  padding-top: 1.15rem;
+  padding-bottom: 1.1rem;
+  box-shadow: 0 8px 24px rgba(234, 179, 8, 0.14);
+}
+.podium-rank-2 {
+  border-color: #94a3b8;
+}
+.podium-rank-3 {
+  border-color: #d97706;
+}
+.podium-medal {
+  font-size: 0.82rem;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.podium-rank-1 .podium-medal {
+  color: var(--accent-gold);
+  font-size: 0.9rem;
+}
+.podium-name {
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+.podium-rank-1 .podium-name {
+  font-size: 1.35rem;
+}
+.podium-score {
+  font-size: 1.05rem;
+  font-weight: 850;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.podium-score small {
+  font-weight: 600;
+  color: var(--muted);
+}
+.podium-lifts {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Medalje-badges & fremhævelse af sorteret kolonne i tabellen */
+.medal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.medal-gold {
+  background: rgba(234, 179, 8, 0.22);
+  color: #fde047;
+  border: 1px solid #eab308;
+}
+.medal-silver {
+  background: rgba(148, 163, 184, 0.22);
+  color: #e2e8f0;
+  border: 1px solid #94a3b8;
+}
+.medal-bronze {
+  background: rgba(217, 119, 6, 0.22);
+  color: #fdba74;
+  border: 1px solid #d97706;
+}
+[data-theme="light"] .medal-gold { color: #854d0e; background: #fef9c3; }
+[data-theme="light"] .medal-silver { color: #334155; background: #f1f5f9; }
+[data-theme="light"] .medal-bronze { color: #9a3412; background: #ffedd5; }
+
+.res-rank-num {
+  font-weight: 800;
+  color: var(--muted);
+}
+.res-rank-dq {
+  display: inline-block;
+  padding: 0.12rem 0.45rem;
+  border-radius: 5px;
+  background: var(--bad-bg);
+  color: var(--bad-text);
+  font-size: 0.75rem;
+  font-weight: 850;
+}
+
+.res-sorted-col {
+  color: var(--accent-gold) !important;
+}
+.res-sorted-cell {
+  background: rgba(59, 130, 246, 0.08);
+  color: var(--text);
+}
+.res-row-gold td:first-child { box-shadow: inset 4px 0 0 #eab308; }
+.res-row-silver td:first-child { box-shadow: inset 4px 0 0 #94a3b8; }
+.res-row-bronze td:first-child { box-shadow: inset 4px 0 0 #d97706; }
+
+/* Print / PDF-venligt udskrift af Resultatlisten */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .top-navbar,
+  .floating-screen-controls,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .results-table th,
+  .results-table td {
+    color: #0f172a !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+}
+
+@media (max-width: 850px) {
+  .res-toggles-right {
+    margin-left: 0;
+  }
+}
+
+
+/* === v13: Runde dommer-prikker på Styrepulten med fast undertekst (nul hop) === */
+.admin-ref-widget {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 132px;
+  padding: 0.35rem 0.7rem 0.25rem;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  align-self: center;
+}
+.adm-ref-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+}
+.adm-ref-dot-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.adm-ref-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #93c5fd;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.adm-dot-off {
+  background: #020617;
+}
+.adm-dot-locked {
+  background: #1e293b;
+  border-color: #60a5fa;
+  box-shadow: inset 0 0 8px rgba(96, 165, 250, 0.35);
+}
+.adm-dot-white {
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.9);
+}
+.adm-dot-red {
+  background: #ef4444;
+  border-color: #f87171;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.85);
+}
+.adm-reason-bar {
+  width: 18px;
+  height: 4px;
+  border-radius: 99px;
+  background: transparent;
+}
+.adm-reason-bar.reason-blue { background: #3b82f6; }
+.adm-reason-bar.reason-yellow { background: #eab308; }
+
+.adm-ref-caption {
+  height: 15px;
+  line-height: 15px;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  color: #94a3b8;
+}
+.adm-ref-caption-live {
+  color: #fde047;
+  font-weight: 800;
+}
+
+
+/* === v14: Opgraderet Bar Loader typografi (Store skivetal, lille lås/pr. side, 2-linjers Næste løfter & Rack-bokse) === */
+.loader-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+.loader-rack-box {
+  background: var(--subpanel-bg);
+  padding: 0.75rem 1.5rem;
+  border-radius: 12px;
+  text-align: center;
+  border: 1.5px solid var(--border);
+  min-width: 145px;
+  flex-shrink: 0;
+  margin-top: 1.1rem;
+}
+.loader-rack-box .rack-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.loader-rack-box .rack-val {
+  display: block;
+  font-size: 2.6rem;
+  font-weight: 950;
+  line-height: 1.15;
+  color: var(--accent-gold);
+}
+
+/* Hoved-skiveopskrift under aktuel løfter: Meget større tal på skiverne, småt for (2,5 kg) og (pr. side) */
+.loader-formula-display {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0.9rem 0 0.5rem;
+  line-height: 1.15;
+}
+.loader-formula-display .plate-token {
+  display: inline-flex;
+  align-items: baseline;
+  color: var(--accent-gold);
+  font-variant-numeric: tabular-nums;
+}
+.loader-formula-display .plate-mult {
+  font-size: 2.3rem;
+  font-weight: 850;
+  margin-right: 0.08rem;
+  opacity: 0.92;
+}
+.loader-formula-display .plate-num {
+  font-size: 3.6rem;
+  font-weight: 950;
+  letter-spacing: -0.02em;
+}
+.loader-formula-display .plate-plus {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 0 0.12rem;
+}
+.loader-formula-display .plate-collar-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+.loader-formula-display .plate-collar-word {
+  font-size: 2.3rem;
+  font-weight: 850;
+  color: var(--accent-gold);
+}
+.loader-formula-display .plate-collar-sub {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.loader-formula-display .plate-perside-sub {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-left: 0.35rem;
+  white-space: nowrap;
+}
+.loader-formula-display .plate-empty-msg {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+/* Næste løfter boks: Tvunget på 2 rene linjer + fast Rack-boks til højre */
+.loader-next-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  background: var(--subpanel-bg);
+  border: 1.5px solid var(--surface-2);
+  padding: 1rem 1.4rem;
+  border-radius: 12px;
+}
+.loader-next-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.loader-next-line1 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 1.25rem;
+}
+.loader-next-line1 .next-label {
+  color: var(--muted);
+  font-weight: 700;
+}
+.loader-next-line1 .next-lifter-name {
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.loader-next-line2 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.loader-next-line2 .next-total-kg {
+  font-size: 1.85rem;
+  font-weight: 950;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.loader-next-line2 .next-sep {
+  color: var(--muted);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.next-plates-formula {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+.next-plates-formula .plate-token {
+  color: var(--accent-gold);
+  font-variant-numeric: tabular-nums;
+}
+.next-plates-formula .plate-mult {
+  font-size: 1.45rem;
+  font-weight: 850;
+}
+.next-plates-formula .plate-num {
+  font-size: 1.85rem;
+  font-weight: 950;
+}
+.next-plates-formula .plate-plus {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 0 0.06rem;
+}
+.next-plates-formula .plate-collar-word {
+  font-size: 1.45rem;
+  font-weight: 850;
+  color: var(--accent-gold);
+}
+.next-plates-formula .plate-collar-sub,
+.next-plates-formula .plate-perside-sub {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.loader-next-rack-box {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 0.55rem 1.15rem;
+  min-width: 104px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.loader-next-rack-box .next-rack-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 850;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.loader-next-rack-box .next-rack-val {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 950;
+  line-height: 1.15;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+
+
+/* === v15: Drag & Drop på Programsiden + Overstået-status === */
+.sch-edit-row {
+  grid-template-columns: 28px 76px 148px 1.2fr auto 1fr auto;
+  transition: opacity 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+.sch-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 32px;
+  font-size: 1.2rem;
+  color: var(--muted);
+  cursor: grab;
+  user-select: none;
+  border-radius: 5px;
+}
+.sch-drag-handle:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.sch-drag-handle:active {
+  cursor: grabbing;
+}
+.sch-dragging {
+  opacity: 0.4;
+}
+.sch-drop-above {
+  box-shadow: 0 -3px 0 0 var(--primary) !important;
+}
+.sch-drop-below {
+  box-shadow: 0 3px 0 0 var(--primary) !important;
+}
+.sch-row-past {
+  opacity: 0.52;
+}
+.sch-row-past .sch-inp-title {
+  text-decoration: line-through;
+}
+
+@media (max-width: 1000px) {
+  .sch-edit-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* === v16: Afventer vægtvalg-indikator (⏳) på Styrepulten === */
+.cell-awaiting-choice {
+  color: var(--accent-gold);
+  background: rgba(250, 204, 21, 0.08);
+  font-size: 0.85rem;
+}
+
+
+/* === v17: Rundt DB-status-ikon i topbaren, Fast Platform-status bredde, Indstillings-faner & Cloud Hero === */
+.navbar-right-group {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.db-status-circle-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.db-status-circle-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+  color: var(--text);
+}
+.db-status-mini-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--nav-bg);
+  background: #64748b;
+}
+
+.db-status-circle-btn.db-state-online {
+  border-color: #22c55e;
+  color: #4ade80;
+  background: rgba(22, 163, 74, 0.14);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.28);
+}
+[data-theme="light"] .db-status-circle-btn.db-state-online {
+  color: #15803d;
+  background: #dcfce7;
+}
+.db-status-circle-btn.db-state-online .db-status-mini-dot {
+  background: #22c55e;
+}
+
+.db-status-circle-btn.db-state-connecting {
+  border-color: var(--primary);
+  color: var(--accent-label);
+}
+.db-status-circle-btn.db-state-connecting .db-status-mini-dot {
+  background: #3b82f6;
+  animation: dbPulseAnim 1.1s infinite ease-in-out;
+}
+
+.db-status-circle-btn.db-state-error {
+  border-color: #ef4444;
+  color: #f87171;
+  background: rgba(220, 38, 38, 0.16);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);
+}
+[data-theme="light"] .db-status-circle-btn.db-state-error {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+.db-status-circle-btn.db-state-error .db-status-mini-dot {
+  background: #ef4444;
+}
+
+@keyframes dbPulseAnim {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.55; }
+}
+
+/* Fast bredde på Platform-status i Styrepulten så knapperne til højre ALDRIG rykker sig! */
+.platform-status-slot {
+  min-width: 192px;
+}
+.platform-status-slot .active-group-indicator,
+.platform-status-slot .platform-switch-btn {
+  width: 100%;
+  height: 36px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* Indstillinger Sub-tabs i toppen */
+.setup-subtabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.85rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.setup-subtabs-left {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.setup-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid transparent;
+  background: var(--subpanel-bg);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 750;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.setup-subtab-btn:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+.setup-subtab-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+.subtab-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+  display: inline-block;
+}
+.subtab-dot-online { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+.subtab-dot-connecting { background: #60a5fa; }
+.subtab-dot-error { background: #f87171; box-shadow: 0 0 6px #f87171; }
+
+.setup-two-col-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 1rem;
+  align-items: start;
+}
+.setup-stack-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.setup-stack-col .card {
+  margin-bottom: 0;
+}
+
+.checkbox-card-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.checkbox-card-row input[type="checkbox"] {
+  margin-top: 0.22rem;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+
+.bar-collar-subbox {
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 10px;
+  padding: 0.8rem 0.9rem;
+  margin-bottom: 0.9rem;
+}
+.subbox-lbl {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 0.28rem;
+}
+.bar-collar-chk {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.bar-collar-chk input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
+/* Lækkert Cloud Sync "Hul igennem" Dashboard */
+.cloud-tab-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.cloud-tab-layout .card {
+  margin-bottom: 0;
+}
+.cloud-hero-card {
+  border-width: 2px;
+  padding: 1.35rem 1.5rem;
+}
+.cloud-hero-card.hero-online {
+  border-color: #22c55e;
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.16) 0%, var(--surface) 65%);
+}
+.cloud-hero-card.hero-error {
+  border-color: #ef4444;
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.16) 0%, var(--surface) 65%);
+}
+.cloud-hero-card.hero-connecting {
+  border-color: var(--primary);
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.16) 0%, var(--surface) 65%);
+}
+.cloud-hero-card.hero-off {
+  border-color: var(--border);
+}
+
+.cloud-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.2rem;
+}
+.cloud-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  background: var(--subpanel-bg);
+  border: 1px solid var(--border);
+}
+.hero-online .cloud-hero-badge {
+  background: rgba(22, 163, 74, 0.22);
+  border-color: #22c55e;
+  color: var(--good-text);
+}
+.hero-error .cloud-hero-badge {
+  background: rgba(220, 38, 38, 0.22);
+  border-color: #ef4444;
+  color: var(--bad-text);
+}
+.cloud-pulse-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #64748b;
+}
+.hero-online .cloud-pulse-dot {
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  animation: dbPulseAnim 1.8s infinite ease-in-out;
+}
+.hero-error .cloud-pulse-dot {
+  background: #ef4444;
+}
+.hero-connecting .cloud-pulse-dot {
+  background: #3b82f6;
+  animation: dbPulseAnim 1s infinite ease-in-out;
+}
+
+.cloud-hero-title {
+  margin: 0.45rem 0 0.2rem;
+  font-size: 1.5rem;
+  font-weight: 900;
+}
+.cloud-hero-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.cloud-topology {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  padding: 0.75rem 1.1rem;
+  border-radius: 12px;
+}
+.topo-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 68px;
+  text-align: center;
+}
+.topo-icon { font-size: 1.45rem; line-height: 1; }
+.topo-node small { font-size: 0.72rem; font-weight: 750; color: var(--muted); white-space: nowrap; }
+.topo-line {
+  width: 38px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--border);
+  position: relative;
+}
+.topo-line.line-live {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+}
+.topo-line.line-err {
+  background: #ef4444;
+}
+
+.cloud-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
+.cloud-metric-box {
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 9px;
+  padding: 0.65rem 0.85rem;
+}
+.metric-label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 0.2rem;
+}
+.metric-val {
+  font-size: 1.05rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Backup-fane kort */
+.backup-summary-box {
+  background: var(--subpanel-bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.backup-stat-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--row-border);
+  padding-bottom: 0.35rem;
+}
+.backup-stat-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.backup-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 2.4rem 1.5rem;
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  background: var(--subpanel-bg);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.backup-dropzone:hover {
+  border-color: var(--primary);
+}
+.dropzone-icon { font-size: 2.2rem; }
+
+/* Weigh-in tydelig overskrift */
+.wi-heading-pill {
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  padding: 0.24rem 0.6rem;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.wi-meet-divider {
+  color: var(--muted);
+  font-weight: 600;
+  margin: 0 0.15rem;
+}
+.wi-meet-sub {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+@media (max-width: 920px) {
+  .setup-two-col-layout, .cloud-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* === v18: Timesheet & Tidsanalyse (under Program-fanen) === */
+.ts-warn-pill {
+  background: rgba(234, 179, 8, 0.22);
+  color: #fde047;
+  border: 1px solid #eab308;
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+[data-theme="light"] .ts-warn-pill {
+  background: #fef9c3;
+  color: #854d0e;
+}
+.ts-ok-pill {
+  background: var(--good-bg);
+  color: var(--good-text);
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+}
+
+.sch-title-with-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.sch-inline-warn {
+  font-size: 0.74rem;
+  font-weight: 750;
+  color: #facc15;
+}
+[data-theme="light"] .sch-inline-warn {
+  color: #b45309;
+}
+
+.timesheet-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.timesheet-layout .card {
+  margin-bottom: 0;
+}
+
+.ts-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9rem;
+}
+.ts-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-left: 4px solid var(--border);
+}
+.ts-kpi-card.kpi-good {
+  border-left-color: var(--good);
+}
+.ts-kpi-card.kpi-warn {
+  border-left-color: #eab308;
+}
+.ts-kpi-card.kpi-highlight {
+  border-left-color: var(--primary);
+}
+.ts-kpi-big {
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.ts-settings-flex {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.ts-settings-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.timesheet-table td,
+.timesheet-table th {
+  font-variant-numeric: tabular-nums;
+}
+.ts-nonlift-row td {
+  background: rgba(148, 163, 184, 0.06);
+}
+.ts-row-done {
+  opacity: 0.75;
+}
+.ts-italic {
+  font-style: italic;
+}
+.ts-bold {
+  font-weight: 850;
+}
+.ts-gap-ok {
+  color: var(--good-text);
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+.ts-gap-bad {
+  color: #facc15;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+[data-theme="light"] .ts-gap-bad {
+  color: #b45309;
+}
+
+.ts-diff-ahead {
+  color: var(--good-text);
+  font-weight: 900;
+}
+.ts-diff-behind {
+  color: var(--bad-text);
+  font-weight: 900;
+}
+.ts-diff-even {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
+  .ts-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .ts-settings-actions {
+    margin-left: 0;
+  }
+}
