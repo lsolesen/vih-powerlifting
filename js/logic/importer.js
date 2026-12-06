@@ -7,10 +7,37 @@ export function cleanNumber(raw) {
 
 export function parseSex(raw) {
   const s = String(raw || '').trim().toLowerCase();
+  if (
+    s === 'mx' || s === 'x' || s === 'nb' ||
+    s.includes('non-bin') || s.includes('nonbin') ||
+    s.includes('neutral') || s.includes('andet') || s.includes('other')
+  ) {
+    return 'Mx';
+  }
   if (s.startsWith('f') || s.startsWith('k') || s.startsWith('d') || s.includes('pige') || s.includes('kvinde')) {
     return 'F';
   }
   return 'M';
+}
+
+export function parseBirthDate(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  // ISO YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  // Dansk DD-MM-YYYY, DD/MM/YYYY eller DD.MM.YYYY
+  const dmy = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  if (dmy) {
+    const dd = dmy[1].padStart(2, '0');
+    const mm = dmy[2].padStart(2, '0');
+    const yyyy = dmy[3];
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  // Kun 4-cifret fødselsår (fx 2007)
+  if (/^(19\d{2}|20\d{2})$/.test(s)) {
+    return `${s}-01-01`;
+  }
+  return '';
 }
 
 export function parseVIHSpreadsheet(rawText, options = { skipNonParticipants: true }) {
@@ -39,7 +66,11 @@ export function parseVIHSpreadsheet(rawText, options = { skipNonParticipants: tr
     bw: 8,
     helperInfo: 9,
     comment: 10,
-    group: 11
+    group: 11,
+    raw: -1,
+    birthDate: -1,
+    age: -1,
+    division: -1
   };
 
   if (headerProbe.includes('fornavn') || headerProbe.includes('squat') || headerProbe.includes('navn')) {
@@ -49,7 +80,7 @@ export function parseVIHSpreadsheet(rawText, options = { skipNonParticipants: tr
       if (low.includes('fornavn') || low === 'name' || low === 'navn') colMap.firstName = idx;
       else if (low.includes('efternavn')) colMap.lastName = idx;
       else if (low.includes('elevnum')) colMap.studentNo = idx;
-      else if (low.includes('køn') || low === 'sex') colMap.sex = idx;
+      else if (low.includes('køn') || low === 'sex' || low === 'gender') colMap.sex = idx;
       else if (low.includes('deltager')) colMap.participating = idx;
       else if (low.includes('squat') || low === 'sq1' || low === 'sq') colMap.sq1 = idx;
       else if (low.includes('bænk') || low.includes('bench') || low === 'bp1' || low === 'bp') colMap.bp1 = idx;
@@ -58,6 +89,10 @@ export function parseVIHSpreadsheet(rawText, options = { skipNonParticipants: tr
       else if (low.includes('hjælp')) colMap.helperInfo = idx;
       else if (low.includes('kommentar')) colMap.comment = idx;
       else if (low.includes('gruppe') || low.includes('group') || low.includes('flight')) colMap.group = idx;
+      else if (low === 'raw' || low.includes('udstyr') || low.includes('equip')) colMap.raw = idx;
+      else if (low.includes('fødsel') || low.includes('birth') || low === 'dob') colMap.birthDate = idx;
+      else if (low === 'alder' || low === 'age') colMap.age = idx;
+      else if (low.includes('kategori') || low.includes('division') || low === 'category') colMap.division = idx;
     });
   }
 
@@ -81,16 +116,32 @@ export function parseVIHSpreadsheet(rawText, options = { skipNonParticipants: tr
     const bw = cleanNumber(r[colMap.bw]);
     const group = Math.max(1, Math.round(cleanNumber(r[colMap.group]) || 1));
 
+    let isRaw = true;
+    if (colMap.raw >= 0 && r[colMap.raw] !== undefined && r[colMap.raw] !== '') {
+      const rv = String(r[colMap.raw]).trim().toLowerCase();
+      if (rv === 'nej' || rv === 'no' || rv === 'false' || rv === '0' || rv === 'eqp' || rv.includes('equipped') || (rv.includes('udstyr') && !rv.includes('uden'))) {
+        isRaw = false;
+      }
+    }
+
+    const birthDate = colMap.birthDate >= 0 ? parseBirthDate(r[colMap.birthDate]) : '';
+    const ageVal = colMap.age >= 0 ? Math.floor(cleanNumber(r[colMap.age])) : null;
+    const division = colMap.division >= 0 ? String(r[colMap.division] || '').trim() : '';
+
     imported.push(createLifter({
       name: fullName,
       studentNo: r[colMap.studentNo] || '',
       sex: parseSex(r[colMap.sex]),
+      birthDate,
+      age: ageVal > 0 ? ageVal : null,
+      division,
       bw,
       group,
       lot: i - startIdx + 1,
       sq1,
       bp1,
       dl1,
+      raw: isRaw,
       note: helperCol.includes('deltager ikke') ? 'Tjek deltagelse' : (r[colMap.comment] || '')
     }));
   }
@@ -103,6 +154,9 @@ export function createLifter({
   name,
   studentNo = '',
   sex = 'M',
+  birthDate = '',
+  age = null,
+  division = '',
   bw = 75,
   group = 1,
   lot = 1,
@@ -111,6 +165,7 @@ export function createLifter({
   sq1 = 60,
   bp1 = 40,
   dl1 = 80,
+  raw = true,
   note = '',
   weighedIn = false
 }) {
@@ -118,7 +173,10 @@ export function createLifter({
     id: id || `lifter_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     name,
     studentNo,
-    sex,
+    sex: (sex === 'F' || sex === 'Mx') ? sex : 'M',
+    birthDate: String(birthDate || ''),
+    age: age && Number(age) > 0 ? Math.floor(Number(age)) : null,
+    division: String(division || ''),
     bw: Number(bw) || 0,
     group: Number(group) || 1,
     lot: Number(lot) || 1,
@@ -130,6 +188,7 @@ export function createLifter({
     sqStatus: [Number(sq1) > 0 ? 'pending' : 'skip', 'pending', 'pending'],
     bpStatus: [Number(bp1) > 0 ? 'pending' : 'skip', 'pending', 'pending'],
     dlStatus: [Number(dl1) > 0 ? 'pending' : 'skip', 'pending', 'pending'],
+    raw: raw !== false,
     weighedIn: Boolean(weighedIn),
     note,
     active: true

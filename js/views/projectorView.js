@@ -128,7 +128,7 @@ function renderProjectorCompetitionMode(container, store) {
   const groupLifters = s.lifters.filter(l => Number(l.group) === Number(s.currentGroup));
   const enriched = groupLifters.map(l => ({
     lifter: l,
-    stats: computeLifterStats(l, s.settings.formula)
+    stats: computeLifterStats(l, s.settings)
   }));
 
   const byClass = new Map();

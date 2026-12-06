@@ -7,13 +7,15 @@ import { renderAdminView, syncAdminBrowseToActive } from './views/adminView.js';
 import { renderLiftersView } from './views/liftersView.js';
 import { renderScheduleView } from './views/scheduleView.js';
 import { renderResultsView } from './views/resultsView.js';
+import { renderStatsView } from './views/statsView.js';
+import { renderMeetsView } from './views/meetsView.js';
 import { renderScreensHubView } from './views/screensHubView.js';
 import { renderSetupView } from './views/setupView.js';
 import { renderProjectorView } from './views/projectorView.js';
 import { renderLoaderView } from './views/loaderView.js';
 import { renderAttemptView } from './views/attemptView.js';
 import { renderSimplifiedView } from './views/simplifiedView.js';
-import { renderJudgePadView, isJudgeActivelyHolding } from './views/judgePadView.js';
+import { renderJudgePadView, isJudgeActivelyHolding, updateChiefBarTimerDom } from './views/judgePadView.js';
 import { renderWeighinView } from './views/weighinView.js';
 
 const appEl = document.getElementById('app');
@@ -32,9 +34,10 @@ initModalSystem(modalRoot, () => renderApp(true));
 
 const MAIN_TABS = [
   { id: 'admin', label: 'Styrepult' },
-  { id: 'lifters', label: 'Løftere & Import' },
+  { id: 'lifters', label: 'Løftere' },
   { id: 'schedule', label: 'Program' },
   { id: 'results', label: 'Resultater' },
+  { id: 'stats', label: 'Statistik' },
   { id: 'screens', label: 'Skærme' },
   { id: 'setup', label: 'Indstillinger' }
 ];
@@ -207,7 +210,7 @@ function renderApp(force = false) {
           <select id="topbar-meet-select" class="meet-switcher-select" title="Skift aktivt stævne">
             ${meets.map(m => `<option value="${m.id}" ${m.isActive ? 'selected' : ''}>${escapeHtml(m.meetName)} (${m.lifterCount})</option>`).join('')}
           </select>
-          <button class="btn btn-outline btn-xs" id="btn-manage-meets" title="Opret, skift eller slet stævner">Stævner ⚙</button>
+          <button class="btn ${view === 'meets' ? 'btn-primary' : 'btn-outline'} btn-xs" id="btn-manage-meets" title="Opret, skift eller slet stævner">Stævner ⚙</button>
         </div>
         <div class="navbar-right-group">
           <nav class="nav-tabs">
@@ -258,7 +261,7 @@ function renderApp(force = false) {
   });
 
   chromeSlot.querySelector('#btn-manage-meets')?.addEventListener('click', () => {
-    openMeetsManagerModal();
+    setRoute('meets');
   });
 
   chromeSlot.querySelector('#btn-topbar-db')?.addEventListener('click', () => {
@@ -288,6 +291,8 @@ function renderApp(force = false) {
     case 'lifters': renderLiftersView(viewContainer, store); break;
     case 'schedule': renderScheduleView(viewContainer, store); break;
     case 'results': renderResultsView(viewContainer, store, { isExternalScreen }); break;
+    case 'stats': renderStatsView(viewContainer, store); break;
+    case 'meets': renderMeetsView(viewContainer, store, setRoute); break;
     case 'screens': renderScreensHubView(viewContainer, store, setRoute); break;
     case 'setup': renderSetupView(viewContainer, store, { activeTab: tab, onSwitchTab: (nextTab) => setRoute('setup', { tab: nextTab }) }); break;
     case 'projector': renderProjectorView(viewContainer, store); break;
@@ -346,6 +351,7 @@ setInterval(() => {
   const activeReveal = store.getActiveRevealedResult();
 
   if (view === 'judge') {
+    updateChiefBarTimerDom(store);
     if (activeReveal && !isJudgeActivelyHolding()) {
       renderApp(false);
     }

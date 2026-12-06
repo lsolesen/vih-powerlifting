@@ -30,7 +30,7 @@ export function renderAdminView(container, store) {
   const tableLifters = s.lifters.filter(l => Number(l.group) === Number(browseGroup));
   const enriched = tableLifters.map(l => ({
     lifter: l,
-    stats: computeLifterStats(l, s.settings.formula)
+    stats: computeLifterStats(l, s.settings)
   }));
 
   const byClass = new Map();
@@ -180,7 +180,7 @@ export function renderAdminView(container, store) {
           <div class="control-group platform-status-slot">
             <label>Platform-status</label>
             ${isViewingActive ? `
-              <span class="active-group-indicator">🟢 Aktiv på platformen</span>
+              <span class="active-group-indicator">🟢 Aktiv gruppe</span>
             ` : `
               <button type="button" class="btn btn-warn btn-sm platform-switch-btn" id="btn-make-group-active" title="Skift platformen, projektoren og dommer-iPads til G${browseGroup} (${browseDiscipline})">
                 ⚡ Gør G${browseGroup} (${browseDiscipline}) aktiv
@@ -224,7 +224,7 @@ export function renderAdminView(container, store) {
         <div class="active-banner">
           <div class="active-main">
             ${active ? `
-              <span class="badge-live">${s.barLoaded ? `STANG KLAR (${timerSec ?? 60}s)` : `G${s.currentGroup} • ${s.currentDiscipline}`}</span>
+              <span class="badge-live">G${s.currentGroup} • ${s.currentDiscipline}</span>
               <h2>${active.lifter.name} — <strong>${active.weight.toFixed(1)} kg</strong> <span class="muted">(${active.discipline}${active.attemptNumber}${active.isReliftEnd ? ' • OMLØFT' : ''})</span></h2>
               ${onDeck
                 ? `<span class="ondeck-inline muted">Derefter: <strong>${onDeck.lifter.name}</strong> (${onDeck.weight.toFixed(1)} kg)</span>`
@@ -243,7 +243,9 @@ export function renderAdminView(container, store) {
           </div>
 
           <div class="action-buttons">
-            <button type="button" class="btn btn-primary" id="btn-bar-loaded" ${!active ? 'disabled' : ''}>🔔 Stang klar (B)</button>
+            <button type="button" class="btn ${s.barLoaded ? (timerSec !== null && timerSec <= 15 ? 'btn-bad' : 'btn-good') : 'btn-primary'} btn-bar-timer" id="btn-bar-loaded" ${!active ? 'disabled' : ''}>
+              ${s.barLoaded ? `⏱ Stang klar (${timerSec ?? 60}s)` : '🔔 Stang klar (B)'}
+            </button>
             <button type="button" class="btn btn-good" id="btn-good-lift" ${!active ? 'disabled' : ''}>✓ Good lift (G)</button>
             <button type="button" class="btn btn-bad" id="btn-no-lift" ${!active ? 'disabled' : ''}>✕ No lift (N)</button>
             <button type="button" class="btn btn-outline" id="btn-reset-lift">↺ Reset (R)</button>
@@ -257,7 +259,7 @@ export function renderAdminView(container, store) {
 
       ${!isViewingActive ? `
         <div class="browsing-notice-bar">
-          <span>👀 Du kigger på tabellen for <strong>G${browseGroup} (${browseDiscipline})</strong> — imens kører <strong>G${s.currentGroup} (${s.currentDiscipline})</strong> videre på platformen og projektoren.</span>
+          <span>👀 Du kigger på deltagere i <strong>G${browseGroup} (${browseDiscipline})</strong> — imens kører <strong>G${s.currentGroup} (${s.currentDiscipline})</strong> videre på platformen og projektoren.</span>
           <div class="btn-row">
             <button type="button" class="btn btn-outline btn-xs" id="btn-back-to-active">Tilbage til G${s.currentGroup} (${s.currentDiscipline})</button>
             <button type="button" class="btn btn-warn btn-xs" id="btn-make-group-active-2">⚡ Gør G${browseGroup} (${browseDiscipline}) aktiv</button>
@@ -285,7 +287,7 @@ export function renderAdminView(container, store) {
             </tr>
           </thead>
           <tbody>
-            ${tableRowsHtml || `<tr><td colspan="${totalCols}">Ingen løftere i G${browseGroup}. Gå til "Løftere & Import".</td></tr>`}
+            ${tableRowsHtml || `<tr><td colspan="${totalCols}">Ingen løftere i G${browseGroup}. Gå til "Løftere".</td></tr>`}
           </tbody>
         </table>
       </div>

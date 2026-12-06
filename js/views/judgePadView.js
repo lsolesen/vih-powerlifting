@@ -1,10 +1,9 @@
 /**
- * Dommer-iPad visning (v5):
- * 1. Kræver 2,0 sekunders uafbrudt hold-nede (både mus og iPad touch). Hurtige klik ignoreres 100% og viser en tydelig advarsel!
- * 2. Når en dommer har holdt nede i 2 sekunder, låses alle 4 knapper på skærmen:
- *    - Den valgte knap står med KÆMPE grøn/hvid ramme, flueben og "✓ DIN DOM (LÅST)"
- *    - De 3 fravalgte knapper mørklægges kraftigt (opacity 15%) med hængelås, så man øjeblikkeligt kan se præcis hvilken dom man har afgivet!
- * 3. Låsen og visningen bliver stående hele vejen igennem de 7 sekunders lys-visning på projektoren, før den skifter til næste løfter.
+ * Dommer-iPad visning (v20):
+ * 1. Kun hos Hoveddommer (position === 'chief'): Diskret, touch-venlig "🔔 Stang klar"-knap i toppen af headeren,
+ *    som starter 60s-uret på alle skærme og derefter viser nedtællingen live uden at skubbe skærmen eller forstyrre dommerknapperne.
+ * 2. Kræver 2,0 sekunders uafbrudt hold-nede på de 4 dommerknapper (både mus og iPad touch).
+ * 3. Når en dommer har holdt nede i 2 sekunder, låses alle 4 knapper med markant visuel fremhævelse af den valgte dom.
  */
 
 const HOLD_DURATION_MS = 2000;
@@ -26,17 +25,16 @@ export function renderJudgePadView(container, store, position = 'chief') {
   clearHold();
 
   const s = store.state;
+  const isChief = position === 'chief';
   const revealed = store.getActiveRevealedResult();
   const active = store.getCurrentAttempt();
 
   const posNames = {
     left: 'VENSTRE DOMMER',
-    chief: 'HOVEDDOMMER (CHIEF)',
+    chief: 'HOVEDDOMMER',
     right: 'HØJRE DOMMER'
   };
 
-  // Hvis de 3 store lys lige nu vises på projektoren (i 7 sekunder efter 3. dommers stemme),
-  // fastholder vi denne løfter + dommerens egen afgivne stemme på dommer-iPad'en i alle 7 sekunder!
   let displayLifter = null;
   let myLockedVote = null;
   let statusBannerHtml = '';
@@ -85,13 +83,36 @@ export function renderJudgePadView(container, store, position = 'chief') {
     container.innerHTML = `
       <div class="judge-pad-screen">
         <div class="judge-pad-header">
-          <span class="pos-badge">${posNames[position] || 'DOMMER'}</span>
-          <div class="judge-lifter-info muted">Ingen ventende løftere i G${s.currentGroup} (${s.currentDiscipline})</div>
+          <div class="judge-header-top">
+            <span class="pos-badge">${posNames[position] || 'DOMMER'}</span>
+            <div class="judge-lifter-info muted">Ingen ventende løftere i G${s.currentGroup} (${s.currentDiscipline})</div>
+          </div>
         </div>
         <div class="judge-empty-wait">Afventer næste løfter på platformen…</div>
       </div>
     `;
     return;
+  }
+
+  // Kun Hoveddommeren (chief) ser Stang klar-knappen øverst i headeren (når vi ikke er midt i 7s lys-afsløring)
+  let chiefBarControlHtml = '';
+  if (isChief && !revealed && active) {
+    const liftSec = s.liftTimerEnd ? Math.max(0, Math.ceil((s.liftTimerEnd - Date.now()) / 1000)) : null;
+    if (s.barLoaded) {
+      chiefBarControlHtml = `
+        <div class="chief-bar-status ${liftSec !== null && liftSec <= 15 ? 'chief-clock-urgent' : ''}" id="chief-bar-status-pill" title="Stangen er meldt klar — 60s ur kører">
+          <span class="chief-bar-dot"></span>
+          <span>Stang klar</span>
+          <strong id="chief-bar-countdown">${liftSec !== null ? `${liftSec}s` : '✓'}</strong>
+        </div>
+      `;
+    } else {
+      chiefBarControlHtml = `
+        <button type="button" class="chief-bar-btn" id="btn-chief-bar-ready" title="Start 60-sekunders uret på projektor og styrepult">
+          🔔 Stang klar
+        </button>
+      `;
+    }
   }
 
   const isChosen = (dec, reas) => {
@@ -113,12 +134,15 @@ export function renderJudgePadView(container, store, position = 'chief') {
   container.innerHTML = `
     <div class="judge-pad-screen ${myLockedVote ? 'pad-has-voted' : ''}" oncontextmenu="return false;">
       <div class="judge-pad-header">
-        <div class="judge-header-top">
-          <span class="pos-badge">${posNames[position] || 'DOMMER'}</span>
-          <div class="judge-lifter-info">
-            <strong>${displayLifter.name}</strong> • <span class="judge-kg">${displayLifter.weight.toFixed(1)} kg</span>
-            <span class="muted">(${displayLifter.tag})</span>
+        <div class="judge-header-top ${isChief ? 'judge-header-chief' : ''}">
+          <div class="judge-header-left">
+            <span class="pos-badge">${posNames[position] || 'DOMMER'}</span>
+            <div class="judge-lifter-info">
+              <strong>${displayLifter.name}</strong> • <span class="judge-kg">${displayLifter.weight.toFixed(1)} kg</span>
+              <span class="muted">(${displayLifter.tag})</span>
+            </div>
           </div>
+          ${chiefBarControlHtml}
         </div>
         ${statusBannerHtml}
       </div>
@@ -181,7 +205,16 @@ export function renderJudgePadView(container, store, position = 'chief') {
     </div>
   `;
 
-  // Hvis dommeren allerede har stemt, er alle knapper låst — tilknyt ingen klik/hold-events!
+  // Hoveddommerens "🔔 Stang klar"-knap (almindeligt hurtigt tryk starter 60s uret på alle skærme via Firebase!)
+  const chiefBarBtn = container.querySelector('#btn-chief-bar-ready');
+  if (chiefBarBtn) {
+    chiefBarBtn.addEventListener('click', () => {
+      navigator.vibrate?.(45);
+      store.setBarLoaded();
+    });
+  }
+
+  // Hvis dommeren allerede har stemt, er alle dommerkort låst
   if (myLockedVote) return;
 
   const hintEl = container.querySelector('#judge-hold-hint');
@@ -190,7 +223,6 @@ export function renderJudgePadView(container, store, position = 'chief') {
     const fillEl = btn.querySelector('.hold-progress-fill');
     const countdownEl = btn.querySelector('.hold-countdown-tag');
 
-    // Bloker almindelige click-events så intet kan trigges uden 2 sekunders hold-timer
     btn.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -253,4 +285,23 @@ export function renderJudgePadView(container, store, position = 'chief') {
     btn.addEventListener('pointercancel', () => abortHold(false));
     btn.addEventListener('lostpointercapture', () => abortHold(false));
   });
+}
+
+/**
+ * Opdaterer kun selve 60s-tallet i Hoveddommerens "Stang klar"-pille uden at genopbygge DOM'en,
+ * så et igangværende 2-sekunders tryk på dommerknapperne ALDRIG forstyrres!
+ */
+export function updateChiefBarTimerDom(store) {
+  const countdownEl = document.getElementById('chief-bar-countdown');
+  const pillEl = document.getElementById('chief-bar-status-pill');
+  if (!countdownEl || !pillEl) return;
+  const end = store.state?.liftTimerEnd;
+  if (!end) {
+    countdownEl.textContent = '✓';
+    pillEl.classList.remove('chief-clock-urgent');
+    return;
+  }
+  const sec = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+  countdownEl.textContent = `${sec}s`;
+  pillEl.classList.toggle('chief-clock-urgent', sec <= 15);
 }

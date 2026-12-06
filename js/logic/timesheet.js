@@ -48,6 +48,16 @@ export function attachTimesheetHooks(store) {
   if (!store || store._timesheetHooksAttached) return;
   store._timesheetHooksAttached = true;
 
+  // Sørg for at getGroups() altid afspejler det reelle antal grupper blandt løfterne (fx 3, 4 eller 5 grupper)
+  store.getGroups = function () {
+    const lifters = this.state?.lifters || [];
+    if (lifters.length > 0) {
+      const set = new Set(lifters.map(l => Math.max(1, Number(l.group) || 1)));
+      return Array.from(set).sort((a, b) => a - b);
+    }
+    return [1, 2, 3, 4];
+  };
+
   const ensureGroupLog = (s, disc, groupNum) => {
     if (!s.timingLog) s.timingLog = {};
     const key = `${disc}:${Number(groupNum)}`;

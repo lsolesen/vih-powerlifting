@@ -1,4 +1,10 @@
-import { FORMULAS } from '../logic/formulas.js';
+import {
+  FORMULAS,
+  RULE_PRESETS,
+  AGE_CORRECTION_MODES,
+  getConfiguredDivisions,
+  getConfiguredWeightClasses
+} from '../logic/formulas.js';
 import { DEFAULT_PLATES } from '../logic/plates.js';
 
 function escapeAttr(str) {
@@ -10,7 +16,8 @@ function escapeAttr(str) {
 }
 
 export function renderSetupView(container, store, options = {}) {
-  const activeTab = ['general', 'cloud', 'backup'].includes(options.activeTab) ? options.activeTab : 'general';
+  const allowedTabs = ['general', 'rules', 'cloud', 'backup'];
+  const activeTab = allowedTabs.includes(options.activeTab) ? options.activeTab : 'general';
   const onSwitchTab = options.onSwitchTab || ((nextTab) => {
     const p = new URLSearchParams(window.location.search);
     p.set('view', 'setup');
@@ -19,10 +26,7 @@ export function renderSetupView(container, store, options = {}) {
     renderSetupView(container, store, { activeTab: nextTab });
   });
 
-  const s = store.state;
-  const st = s.settings;
   const conn = store.sync.connectionStatus || { state: 'off', message: 'Lokal tilstand' };
-
   const connDotCls = `subtab-dot-${conn.state || 'off'}`;
 
   container.innerHTML = `
@@ -31,6 +35,9 @@ export function renderSetupView(container, store, options = {}) {
         <div class="setup-subtabs-left">
           <button type="button" class="setup-subtab-btn ${activeTab === 'general' ? 'active' : ''}" data-setuptab="general">
             ⚙️ Stævne & Udstyr
+          </button>
+          <button type="button" class="setup-subtab-btn ${activeTab === 'rules' ? 'active' : ''}" data-setuptab="rules">
+            📏 Konkurrenceregler
           </button>
           <button type="button" class="setup-subtab-btn ${activeTab === 'cloud' ? 'active' : ''}" data-setuptab="cloud">
             ☁️ Cloud Sync <span class="subtab-status-dot ${connDotCls}"></span>
@@ -64,37 +71,60 @@ export function renderSetupView(container, store, options = {}) {
     }, 800);
   };
 
-  if (activeTab === 'cloud') {
+  const rerenderCurrent = () => renderSetupView(container, store, { activeTab, onSwitchTab });
+
+  if (activeTab === 'rules') {
+    renderCompetitionRulesTab(bodySlot, store, flashSetupSaved, rerenderCurrent);
+  } else if (activeTab === 'cloud') {
     renderCloudSyncTab(bodySlot, store);
   } else if (activeTab === 'backup') {
     renderBackupTab(bodySlot, store);
   } else {
-    renderGeneralAndEquipmentTab(bodySlot, store, flashSetupSaved, () => renderSetupView(container, store, options));
+    renderGeneralAndEquipmentTab(bodySlot, store, flashSetupSaved, rerenderCurrent, () => onSwitchTab('rules'));
   }
 }
 
-function renderGeneralAndEquipmentTab(slot, store, flashSetupSaved, rerender) {
+function renderGeneralAndEquipmentTab(slot, store, flashSetupSaved, rerender, goToRules) {
   const s = store.state;
   const st = s.settings;
   const currentTheme = st.theme === 'light' ? 'light' : 'dark';
   const emptyBarTotal = Number(st.barWeight || 20) + (st.useCollars ? Number(st.collarWeight || 2.5) * 2 : 0);
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   slot.innerHTML = `
     <div class="setup-two-col-layout">
-      <!-- VENSTRE KOLONNE: 2 selvstændige, overskuelige bokse (Stævne & Point + Udseende & Projektor) -->
       <div class="setup-stack-col">
         <div class="card">
-          <h2>🏆 Stævneindstillinger</h2>
-          <p class="muted" style="margin:0.2rem 0 0.85rem">Navn og pointsystem for det aktuelle stævne.</p>
+          <div class="card-head-flex">
+            <h2>🏆 Stævneindstillinger</h2>
+            <button type="button" class="btn btn-outline btn-xs" id="btn-jump-rules">📏 Vægtklasser & Regler →</button>
+          </div>
+          <p class="muted" style="margin:0.2rem 0 0.85rem">Navn, dato og pointsystem for det aktuelle stævne.</p>
+
+          <div class="form-row-inline">
+            <div>
+              <label>Stævnenavn</label>
+              <input type="text" id="set-name" value="${escapeAttr(s.meetName)}" />
+            </div>
+            <div>
+              <label title="Bruges til præcis aldersberegning når fødselsdato er indtastet">Stævnedato</label>
+              <input type="date" id="set-meet-date" value="${escapeAttr(st.meetDate || todayIso)}" />
+            </div>
+          </div>
 
           <div class="form-row">
-            <label>Stævnenavn</label>
-            <input type="text" id="set-name" value="${escapeAttr(s.meetName)}" />
-          </div>
-          <div class="form-row" style="margin-bottom:0">
             <label>Pointsystem (Best Lifter & Point Forecast)</label>
             <select id="set-formula">
               ${Object.entries(FORMULAS).map(([k, f]) => `<option value="${k}" ${st.formula === k ? 'selected' : ''}>${f.name}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="form-row" style="margin-bottom:0">
+            <label title="Ved officielle Open-stævner (IPF/DSF) bruges ingen alderskorrektion (alle sammenlignes råt på tværs af alder). Ved tværgående Junior/Masters Best Lifter bruges Foster-McCulloch.">
+              Alderskorrektion (Junior / Masters)
+            </label>
+            <select id="set-age-corr">
+              ${Object.entries(AGE_CORRECTION_MODES).map(([k, m]) => `<option value="${k}" ${(st.ageCorrection || 'none') === k ? 'selected' : ''}>${m.name}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -137,7 +167,6 @@ function renderGeneralAndEquipmentTab(slot, store, flashSetupSaved, rerender) {
         </div>
       </div>
 
-      <!-- HØJRE KOLONNE: Samlet udstyrsboks med Stang, Låse & Vægtskiver -->
       <div class="card">
         <div class="card-head-flex">
           <h2>🏋️ Stang, Låse & Vægtskiver</h2>
@@ -182,6 +211,8 @@ function renderGeneralAndEquipmentTab(slot, store, flashSetupSaved, rerender) {
     </div>
   `;
 
+  slot.querySelector('#btn-jump-rules')?.addEventListener('click', goToRules);
+
   slot.querySelectorAll('[data-theme-choice]').forEach(btn => {
     btn.onclick = () => {
       const chosen = btn.dataset.themeChoice === 'light' ? 'light' : 'dark';
@@ -194,7 +225,9 @@ function renderGeneralAndEquipmentTab(slot, store, flashSetupSaved, rerender) {
     store.updateRealtime(s2 => {
       const nameVal = slot.querySelector('#set-name').value.trim();
       if (nameVal) s2.meetName = nameVal;
+      s2.settings.meetDate = slot.querySelector('#set-meet-date').value || '';
       s2.settings.formula = slot.querySelector('#set-formula').value;
+      s2.settings.ageCorrection = slot.querySelector('#set-age-corr').value || 'none';
       s2.settings.barWeight = parseFloat(slot.querySelector('#set-bar').value) || 20;
       s2.settings.collarWeight = parseFloat(slot.querySelector('#set-collar').value) || 2.5;
       s2.settings.useCollars = slot.querySelector('#set-use-collars').checked;
@@ -221,7 +254,7 @@ function renderGeneralAndEquipmentTab(slot, store, flashSetupSaved, rerender) {
   ['#set-name', '#set-bar', '#set-collar'].forEach(sel => {
     slot.querySelector(sel)?.addEventListener('input', saveAllGeneralRealtime);
   });
-  ['#set-formula', '#set-use-collars', '#set-show-bw', '#set-show-wc'].forEach(sel => {
+  ['#set-meet-date', '#set-formula', '#set-age-corr', '#set-use-collars', '#set-show-bw', '#set-show-wc'].forEach(sel => {
     slot.querySelector(sel)?.addEventListener('change', saveAllGeneralRealtime);
   });
 
@@ -253,6 +286,282 @@ function renderGeneralAndEquipmentTab(slot, store, flashSetupSaved, rerender) {
     });
     rerender();
   };
+}
+
+/**
+ * NY FANE: 📏 Konkurrenceregler (Inspireret af OpenLifter — med visuelle chips for Vægtklasser, Kategorier, Mx & Alderskorrektion)
+ */
+function renderCompetitionRulesTab(slot, store, flashSetupSaved, rerender) {
+  const s = store.state;
+  const st = s.settings;
+  const wc = getConfiguredWeightClasses(st);
+  const divisions = getConfiguredDivisions(st);
+  const selectedPreset = st.rulesPreset || 'ipf';
+  const ageMode = st.ageCorrection || 'none';
+
+  const renderWeightClassChips = (sexKey, title, subtitle) => {
+    const list = [...(wc[sexKey] || [])].map(Number).filter(n => n > 0).sort((a, b) => a - b);
+    const maxW = list.length > 0 ? list[list.length - 1] : null;
+    const fmtKg = (n) => String(n).replace('.', ',');
+
+    return `
+      <div class="rules-wc-block">
+        <div class="rules-wc-head">
+          <div>
+            <strong>${title}</strong>
+            <span class="muted"> • ${list.length + (maxW ? 1 : 0)} klasser</span>
+          </div>
+          <small class="muted">${subtitle}</small>
+        </div>
+
+        <div class="rules-chips-wrap">
+          ${list.map(val => `
+            <span class="rule-chip">
+              <span>-${fmtKg(val)} kg</span>
+              <button type="button" class="chip-del-btn" data-del-wc="${sexKey}:${val}" title="Fjern -${fmtKg(val)} kg">×</button>
+            </span>
+          `).join('')}
+          ${maxW ? `
+            <span class="rule-chip chip-shw" title="Super-Heavyweight (+${fmtKg(maxW)} kg) oprettes automatisk over den højeste vægtgrænse">
+              +${fmtKg(maxW)} kg (SHW)
+            </span>
+          ` : ''}
+
+          <div class="chip-inline-adder">
+            <input type="number" step="0.5" min="25" max="250" class="chip-add-inp" data-add-wc-inp="${sexKey}" placeholder="+ kg…" />
+            <button type="button" class="btn btn-outline btn-xs" data-add-wc-btn="${sexKey}">Tilføj</button>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  slot.innerHTML = `
+    <div class="rules-tab-layout">
+      <!-- Top-kort: Hurtig Regel-skabelon (Auto-Fill som i OpenLifter) -->
+      <div class="card rules-preset-bar">
+        <div>
+          <h2 style="margin:0">📏 Konkurrenceregler & Vægtklasser</h2>
+          <p class="muted" style="margin:0.2rem 0 0">Vælg et færdigt regelsæt eller tilpas vægtklasser, alderskategorier, Mx og alderskorrektion frit herunder.</p>
+        </div>
+        <div class="preset-controls-right">
+          <select id="rules-preset-select">
+            ${Object.entries(RULE_PRESETS).map(([k, p]) => `
+              <option value="${k}" ${selectedPreset === k ? 'selected' : ''}>${escapeAttr(p.name)}</option>
+            `).join('')}
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-autofill-rules">✨ Indlæs skabelon</button>
+        </div>
+      </div>
+
+      <div class="setup-two-col-layout">
+        <!-- VENSTRE KOLONNE: Pointformel, Alderskorrektion & Mx-opsætning -->
+        <div class="setup-stack-col">
+          <div class="card">
+            <h2>⭐ Best Lifter & Alderskorrektion</h2>
+            <p class="muted" style="margin:0.2rem 0 0.9rem">Styrer hvordan point beregnes på tværs af kropsvægt, udstyr (Raw/Eqp) og alder.</p>
+
+            <div class="form-row">
+              <label>Best Lifter Pointsystem</label>
+              <select id="rules-formula">
+                ${Object.entries(FORMULAS).map(([k, f]) => `<option value="${k}" ${st.formula === k ? 'selected' : ''}>${f.name}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-row">
+              <label>Alderskoefficienter (Junior / Masters)</label>
+              <select id="rules-age-corr">
+                ${Object.entries(AGE_CORRECTION_MODES).map(([k, m]) => `<option value="${k}" ${ageMode === k ? 'selected' : ''}>${m.name}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="age-coeff-preview-box">
+              <div class="age-preview-title">Eksempler på aktiv faktor (${ageMode === 'none' ? 'Slået fra' : (ageMode === 'mcculloch' ? 'Kun Masters 40+' : 'Foster-McCulloch')}):</div>
+              <div class="age-preview-pills">
+                <span class="age-prev-pill ${ageMode === 'foster_mcculloch' ? 'pill-active-factor' : ''}">16 år: ×${ageMode === 'foster_mcculloch' ? '1,13' : '1,00'}</span>
+                <span class="age-prev-pill ${ageMode === 'foster_mcculloch' ? 'pill-active-factor' : ''}">18 år: ×${ageMode === 'foster_mcculloch' ? '1,06' : '1,00'}</span>
+                <span class="age-prev-pill">23–39 år: ×1,00</span>
+                <span class="age-prev-pill ${ageMode !== 'none' ? 'pill-active-factor' : ''}">45 år: ×${ageMode !== 'none' ? '1,055' : '1,00'}</span>
+                <span class="age-prev-pill ${ageMode !== 'none' ? 'pill-active-factor' : ''}">55 år: ×${ageMode !== 'none' ? '1,225' : '1,00'}</span>
+              </div>
+              <small class="muted" style="display:block;margin-top:0.4rem">
+                Kræver blot at fødselsdato er udfyldt ud for løfteren under <em>Løftere & Import</em>. Uden fødselsdato bruges faktor 1,00 (Senior).
+              </small>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>⚧️ Mx — Kønsneutral & All-Inclusive Kategori</h2>
+            <p class="muted" style="margin:0.2rem 0 0.75rem; font-size:0.88rem">
+              <strong>Mx</strong> (udtales <em>"Muks"</em>) er en inkluderende kønsneutral kategori — ligesom Mr og Ms.
+              Den kan både vælges individuelt for enkelte løftere under <em>Løftere & Import</em>, eller bruges til at lade alle køn konkurrere samlet i én fælles kategori.
+            </p>
+
+            <label class="checkbox-card-row">
+              <input type="checkbox" id="rules-force-mx" ${st.forceAllMx ? 'checked' : ''} />
+              <span>
+                <strong>Kør hele stævnet samlet i Mx-kategorien (Alle mod alle)</strong>
+                <small class="muted" style="display:block">
+                  Når slået til beregnes vægtklasser og point for samtlige deltagere efter Mx-reglerne uden at overskrive løfternes oprindelige K/M-registrering.
+                </small>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- HØJRE KOLONNE: Kategorier (Divisions) + Visuelle Vægtklasser for M, K og Mx -->
+        <div class="card">
+          <h2>⚖️ Kategorier & Vægtklasser</h2>
+          <p class="muted" style="margin:0.2rem 0 0.9rem">
+            Klik <strong>×</strong> for at fjerne en klasse, eller skriv et tal og tryk <strong>Enter</strong> for at tilføje. Den tungeste <strong>+SHW</strong>-klasse dannes automatisk.
+          </p>
+
+          <!-- Divisions / Kategorier -->
+          <div class="rules-wc-block">
+            <div class="rules-wc-head">
+              <div>
+                <strong>Alders- & Stævnekategorier (Divisions)</strong>
+                <span class="muted"> • Standard: Senior (eller auto ud fra alder)</span>
+              </div>
+            </div>
+            <div class="rules-chips-wrap">
+              ${divisions.map(d => `
+                <span class="rule-chip chip-division">
+                  <span>${escapeAttr(d)}</span>
+                  ${divisions.length > 1 ? `<button type="button" class="chip-del-btn" data-del-div="${escapeAttr(d)}" title="Fjern kategori">×</button>` : ''}
+                </span>
+              `).join('')}
+              <div class="chip-inline-adder">
+                <input type="text" class="chip-add-inp chip-inp-wide" id="inp-add-div" placeholder="Fx Elev, Lærer, Junior…" />
+                <button type="button" class="btn btn-outline btn-xs" id="btn-add-div">Tilføj</button>
+              </div>
+            </div>
+          </div>
+
+          ${renderWeightClassChips('M', 'Mænds Vægtklasser (M)', 'Øvre grænse i kg')}
+          ${renderWeightClassChips('F', 'Kvinders Vægtklasser (K)', 'Øvre grænse i kg')}
+          ${renderWeightClassChips('Mx', 'Mx Vægtklasser (Kønsneutral / Alle)', 'Øvre grænse i kg')}
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Auto-Fill Skabelon
+  slot.querySelector('#btn-autofill-rules').onclick = () => {
+    const key = slot.querySelector('#rules-preset-select').value;
+    const preset = RULE_PRESETS[key] || RULE_PRESETS.ipf;
+    store.update(s2 => {
+      s2.settings.rulesPreset = key;
+      s2.settings.weightClasses = structuredClone(preset.weightClasses);
+      s2.settings.divisions = [...preset.divisions];
+    });
+    flashSetupSaved();
+    rerender();
+  };
+
+  // Pointformel, Alderskorrektion & Force Mx
+  slot.querySelector('#rules-formula').onchange = (e) => {
+    store.update(s2 => { s2.settings.formula = e.target.value; });
+    flashSetupSaved();
+    rerender();
+  };
+
+  slot.querySelector('#rules-age-corr').onchange = (e) => {
+    store.update(s2 => { s2.settings.ageCorrection = e.target.value; });
+    flashSetupSaved();
+    rerender();
+  };
+
+  slot.querySelector('#rules-force-mx').onchange = (e) => {
+    store.update(s2 => { s2.settings.forceAllMx = e.target.checked; });
+    flashSetupSaved();
+    rerender();
+  };
+
+  // Kategorier (Divisions) tilføj / slet
+  const addDivisionNow = () => {
+    const inp = slot.querySelector('#inp-add-div');
+    const val = String(inp?.value || '').trim();
+    if (!val) return;
+    store.update(s2 => {
+      const cur = [...getConfiguredDivisions(s2.settings)];
+      if (!cur.some(d => d.toLowerCase() === val.toLowerCase())) {
+        cur.push(val);
+        s2.settings.divisions = cur;
+      }
+    });
+    flashSetupSaved();
+    rerender();
+  };
+
+  slot.querySelector('#btn-add-div').onclick = addDivisionNow;
+  slot.querySelector('#inp-add-div').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addDivisionNow();
+    }
+  });
+
+  slot.querySelectorAll('[data-del-div]').forEach(btn => {
+    btn.onclick = () => {
+      const target = btn.dataset.delDiv;
+      store.update(s2 => {
+        const cur = getConfiguredDivisions(s2.settings).filter(d => d !== target);
+        if (cur.length > 0) s2.settings.divisions = cur;
+      });
+      flashSetupSaved();
+      rerender();
+    };
+  });
+
+  // Vægtklasser tilføj / slet pr. køn (M, F, Mx)
+  const addWeightClassForSex = (sexKey) => {
+    const inp = slot.querySelector(`[data-add-wc-inp="${sexKey}"]`);
+    const num = parseFloat(String(inp?.value || '').replace(',', '.'));
+    if (!num || num <= 20 || num >= 300) return;
+    store.update(s2 => {
+      const curWc = structuredClone(getConfiguredWeightClasses(s2.settings));
+      const arr = curWc[sexKey] || [];
+      if (!arr.some(x => Math.abs(Number(x) - num) < 0.01)) {
+        arr.push(Math.round(num * 10) / 10);
+        arr.sort((a, b) => a - b);
+        curWc[sexKey] = arr;
+        s2.settings.weightClasses = curWc;
+      }
+    });
+    flashSetupSaved();
+    rerender();
+  };
+
+  slot.querySelectorAll('[data-add-wc-btn]').forEach(btn => {
+    btn.onclick = () => addWeightClassForSex(btn.dataset.addWcBtn);
+  });
+
+  slot.querySelectorAll('[data-add-wc-inp]').forEach(inp => {
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addWeightClassForSex(inp.dataset.addWcInp);
+      }
+    });
+  });
+
+  slot.querySelectorAll('[data-del-wc]').forEach(btn => {
+    btn.onclick = () => {
+      const [sexKey, valStr] = btn.dataset.delWc.split(':');
+      const val = parseFloat(valStr);
+      store.update(s2 => {
+        const curWc = structuredClone(getConfiguredWeightClasses(s2.settings));
+        const nextArr = (curWc[sexKey] || []).filter(x => Math.abs(Number(x) - val) > 0.01);
+        if (nextArr.length > 0) {
+          curWc[sexKey] = nextArr;
+          s2.settings.weightClasses = curWc;
+        }
+      });
+      flashSetupSaved();
+      rerender();
+    };
+  });
 }
 
 function renderCloudSyncTab(slot, store) {
@@ -292,7 +601,6 @@ function renderCloudSyncTab(slot, store) {
 
   slot.innerHTML = `
     <div class="cloud-tab-layout">
-      <!-- Lækkert visuelt "Hul igennem" Status-Hero kort -->
       <div class="card cloud-hero-card ${stateMeta.cls}">
         <div class="cloud-hero-top">
           <div>
@@ -304,7 +612,6 @@ function renderCloudSyncTab(slot, store) {
             <p class="cloud-hero-sub">${escapeAttr(stateMeta.sub)}</p>
           </div>
 
-          <!-- Visuel node-illustration: Styrepult <-> Firebase <-> iPads -->
           <div class="cloud-topology">
             <div class="topo-node">
               <span class="topo-icon">💻</span>
@@ -343,7 +650,6 @@ function renderCloudSyncTab(slot, store) {
         </div>
       </div>
 
-      <!-- Konfigurationskort -->
       <div class="card">
         <h2>⚙️ Firebase Database-indstillinger (${escapeAttr(s.meetName)})</h2>
         <p class="muted" style="margin:0.2rem 0 1rem">
