@@ -99,6 +99,57 @@ function downloadFullArchiveBackup(store) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    localStorage.setItem('vih_last_full_backup_at', String(Date.now()));
+  } catch (_) {}
+}
+
+function getBackupStatusHint(allMeets) {
+  let lastBackupMs = 0;
+  try {
+    lastBackupMs = Number(localStorage.getItem('vih_last_full_backup_at') || 0);
+  } catch (_) {}
+
+  let latestUpdateMs = 0;
+  for (const m of allMeets) {
+    const u = Number(m?.meet?.updatedAt || m?.meet?.createdAt || 0);
+    if (u > latestUpdateMs) latestUpdateMs = u;
+  }
+
+  if (!lastBackupMs) {
+    return {
+      kind: 'warn',
+      text: '🛡️ Ingen fuld backup gemt endnu'
+    };
+  }
+
+  const diffMs = Math.max(0, Date.now() - lastBackupMs);
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  const hasNewChanges = latestUpdateMs > (lastBackupMs + 2000);
+
+  let ageText = '';
+  if (diffDays === 0) {
+    const d = new Date(lastBackupMs);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    ageText = `i dag kl. ${hh}:${mm}`;
+  } else if (diffDays === 1) {
+    ageText = 'i går';
+  } else {
+    ageText = `${diffDays} dage siden`;
+  }
+
+  if (hasNewChanges || diffDays >= 30) {
+    return {
+      kind: 'warn',
+      text: `🛡️ Sidste fulde backup: ${ageText}${hasNewChanges ? ' (ændringer siden sidst)' : ''}`
+    };
+  }
+
+  return {
+    kind: 'ok',
+    text: `🛡️ Sidste fulde backup: ${ageText}`
+  };
 }
 
 function restoreFullArchiveFromText(text, store) {
@@ -162,6 +213,7 @@ export function renderMeetsView(container, store, setRoute) {
   const ongoing = all.filter(x => !x.isFinished);
   const finished = all.filter(x => x.isFinished);
   const canDelete = all.length > 1;
+  const backupHint = getBackupStatusHint(all);
 
   const renderMeetCard = (m) => `
     <div class="meet-card ${m.isActive ? 'meet-card-active' : ''}">
@@ -206,6 +258,7 @@ export function renderMeetsView(container, store, setRoute) {
             <h2>🗂️ Alle Stævner (${all.length})</h2>
             <p class="muted" style="margin:0.2rem 0 0">
               Skift mellem dine stævner, opret nye konkurrencer eller hop direkte til resultaterne.
+              <span class="backup-hint-inline backup-hint-${backupHint.kind}">${escapeHtml(backupHint.text)}</span>
             </p>
           </div>
           <div class="btn-row">
@@ -273,6 +326,7 @@ export function renderMeetsView(container, store, setRoute) {
 
   container.querySelector('#btn-mv-full-export')?.addEventListener('click', () => {
     downloadFullArchiveBackup(store);
+    renderMeetsView(container, store, setRoute);
   });
 
   const restoreInput = container.querySelector('#mv-full-restore-input');

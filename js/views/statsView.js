@@ -160,34 +160,31 @@ function findBestFor(records, sex, field, mode) {
     return entry.pts;
   };
 
-  // Find højeste værdi først
-  let topValue = -Infinity;
-  for (const r of pool) {
-    const v = getVal(r);
-    if (v > topValue) topValue = v;
-  }
+  // Sortér hele puljen efter hovedværdi + styrkeløft-tiebreaker:
+  // Ved kg: højeste kg -> laveste kropsvægt -> højeste point -> tidligst sat
+  // Ved point: højeste point -> højeste kg -> laveste kropsvægt -> tidligst sat
+  const sortedPool = [...pool].sort((a, b) => {
+    const va = getVal(a);
+    const vb = getVal(b);
+    if (Math.abs(vb - va) > 0.0001) return vb - va;
+    const ea = getEntry(a);
+    const eb = getEntry(b);
+    const bwA = ea.bw > 0 ? ea.bw : 9999;
+    const bwB = eb.bw > 0 ? eb.bw : 9999;
+    if (mode === 'kg') {
+      if (Math.abs(bwA - bwB) > 0.001) return bwA - bwB;
+      if (Math.abs((eb.pts || 0) - (ea.pts || 0)) > 0.001) return (eb.pts || 0) - (ea.pts || 0);
+    } else {
+      if (Math.abs((eb.kg || 0) - (ea.kg || 0)) > 0.001) return (eb.kg || 0) - (ea.kg || 0);
+      if (Math.abs(bwA - bwB) > 0.001) return bwA - bwB;
+    }
+    return String(ea.meetDate || '').localeCompare(String(eb.meetDate || ''));
+  });
 
-  // Saml alle der har opnået (eller tangeret) topValue, og sortér efter styrkeløft-tiebreaker:
-  // Ved kg-rekord: laveste kropsvægt -> højeste point -> tidligst sat (kronologisk)
-  // Ved point-rekord: højeste kg -> laveste kropsvægt -> tidligst sat
-  const tiedPool = pool
-    .filter(r => Math.abs(getVal(r) - topValue) <= 0.0001)
-    .sort((a, b) => {
-      const ea = getEntry(a);
-      const eb = getEntry(b);
-      const bwA = ea.bw > 0 ? ea.bw : 9999;
-      const bwB = eb.bw > 0 ? eb.bw : 9999;
-      if (mode === 'kg') {
-        if (Math.abs(bwA - bwB) > 0.001) return bwA - bwB;
-        if (Math.abs((eb.pts || 0) - (ea.pts || 0)) > 0.001) return (eb.pts || 0) - (ea.pts || 0);
-      } else {
-        if (Math.abs((eb.kg || 0) - (ea.kg || 0)) > 0.001) return (eb.kg || 0) - (ea.kg || 0);
-        if (Math.abs(bwA - bwB) > 0.001) return bwA - bwB;
-      }
-      return String(ea.meetDate || '').localeCompare(String(eb.meetDate || ''));
-    });
+  const topValue = getVal(sortedPool[0]);
+  const tiedPool = sortedPool.filter(r => Math.abs(getVal(r) - topValue) <= 0.0001);
 
-  const bestEntry = getEntry(tiedPool[0]);
+  const bestEntry = getEntry(sortedPool[0]);
   const tiedOthers = tiedPool.slice(1).map(r => {
     const e = getEntry(r);
     return {
@@ -199,12 +196,30 @@ function findBestFor(records, sex, field, mode) {
     };
   });
 
+  // Top 5 til den integrerede mini-tabel i hvert rekordkort
+  const top5 = sortedPool.slice(0, 5).map((r, idx) => {
+    const e = getEntry(r);
+    const val = getVal(r);
+    const isTiedTop = Math.abs(val - topValue) <= 0.0001;
+    return {
+      rank: idx + 1,
+      isTiedTop,
+      name: e.name,
+      shortMeet: e.shortMeet,
+      bw: e.bw,
+      kg: e.kg,
+      pts: e.pts,
+      value: val
+    };
+  });
+
   return {
     ...bestEntry,
     value: topValue,
     mode,
     tieCount: tiedPool.length,
-    tiedOthers
+    tiedOthers,
+    top5
   };
 }
 
@@ -366,18 +381,45 @@ export function renderStatsView(container, store) {
       badgeHtml = `<button type="button" class="school-record-badge school-record-badge-btn" data-shared-rec-idx="${payloadIdx}" title="Klik for at se alle ${rec.tieCount} løftere med denne rekord">🏅 Delt ×${rec.tieCount}</button>`;
     }
 
+    const runnersUp = Array.isArray(rec.top5) ? rec.top5.slice(1, 5) : [];
+    const top5Html = runnersUp.length > 0 ? `
+      <div class="rec-top5-wrap">
+        <table class="rec-top5-table" aria-label="Top 5 ${escapeHtml(discLabel || kicker)}">
+          <tbody>
+            ${runnersUp.map(item => {
+              const rankLabel = item.isTiedTop ? '=1.' : `${item.rank}.`;
+              const valStr = mode === 'kg'
+                ? `${item.kg.toFixed(1).replace('.', ',')} kg`
+                : item.pts.toFixed(2).replace('.', ',');
+              const rowTitle = `${item.name} (${item.shortMeet}) — ${fmtKg(item.kg)} / ${fmtPts(item.pts)}${item.bw > 0 ? ` • BW ${item.bw.toFixed(1).replace('.', ',')} kg` : ''}`;
+              return `
+                <tr class="${item.isTiedTop ? 'rec-top5-row-tied' : ''}" title="${escapeHtml(rowTitle)}">
+                  <td class="rec-top5-rank">${rankLabel}</td>
+                  <td class="rec-top5-name">${escapeHtml(item.name)} <span class="rec-top5-meet">${escapeHtml(item.shortMeet)}</span></td>
+                  <td class="rec-top5-val">${escapeHtml(valStr)}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : '';
+
     return `
-      <div class="rec-podium-box ${isGoldAccent ? 'rec-podium-gold' : 'rec-podium-silver'}">
-        <div class="rec-podium-emoji" aria-hidden="true">${emoji}</div>
-        <div class="rec-podium-body">
-          <div class="rec-podium-kicker-row">
-            <span class="rec-subcard-kicker">${kicker}</span>
-            ${badgeHtml}
+      <div class="rec-podium-box rec-podium-box-with-top5 ${isGoldAccent ? 'rec-podium-gold' : 'rec-podium-silver'}">
+        <div class="rec-podium-top-row">
+          <div class="rec-podium-emoji" aria-hidden="true">${emoji}</div>
+          <div class="rec-podium-body">
+            <div class="rec-podium-kicker-row">
+              <span class="rec-subcard-kicker">${kicker}</span>
+              ${badgeHtml}
+            </div>
+            <div class="rec-podium-val">${escapeHtml(mainVal)}</div>
+            <div class="rec-podium-name">${escapeHtml(rec.name)}</div>
+            <div class="rec-podium-meta muted">${escapeHtml(secondaryLine)}</div>
           </div>
-          <div class="rec-podium-val">${escapeHtml(mainVal)}</div>
-          <div class="rec-podium-name">${escapeHtml(rec.name)}</div>
-          <div class="rec-podium-meta muted">${escapeHtml(secondaryLine)}</div>
         </div>
+        ${top5Html}
       </div>
     `;
   };
