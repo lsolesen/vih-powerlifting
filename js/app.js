@@ -53,14 +53,44 @@ function applyMeetTheme() {
   }
 }
 
+function getLockedSession() {
+  try {
+    const raw = sessionStorage.getItem('vih_locked_screen');
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function setLockedSession(info) {
+  try {
+    if (!info) sessionStorage.removeItem('vih_locked_screen');
+    else sessionStorage.setItem('vih_locked_screen', JSON.stringify(info));
+  } catch (_) {}
+}
+
 function getRoute() {
   const params = new URLSearchParams(window.location.search);
-  return {
-    view: params.get('view') || 'admin',
-    pos: params.get('pos') || 'chief',
-    tab: params.get('tab') || 'general',
-    kiosk: params.get('kiosk') === '1'
-  };
+  let view = params.get('view') || 'admin';
+  let pos = params.get('pos') || 'chief';
+  let tab = params.get('tab') || 'general';
+  let kiosk = params.get('kiosk') === '1';
+  let locked = params.get('lock') === '1';
+
+  const isExt = EXTERNAL_VIEWS.has(view) || (view === 'results' && kiosk);
+  if (locked && isExt) {
+    setLockedSession({ view, pos, kiosk });
+  } else {
+    const saved = getLockedSession();
+    if (saved) {
+      locked = true;
+      view = saved.view;
+      pos = saved.pos || 'chief';
+      kiosk = Boolean(saved.kiosk);
+    }
+  }
+
+  return { view, pos, tab, kiosk, locked };
 }
 
 function setRoute(view, extra = {}) {
@@ -69,10 +99,150 @@ function setRoute(view, extra = {}) {
   if (!extra.pos) params.delete('pos');
   if (!extra.kiosk) params.delete('kiosk');
   if (!extra.tab) params.delete('tab');
+  if (!extra.lock) params.delete('lock');
   Object.entries(extra).forEach(([k, v]) => params.set(k, v));
   window.history.pushState({}, '', `?${params.toString()}`);
   modalRoot.innerHTML = '';
   renderApp(true);
+}
+
+function addLockParamToUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl, window.location.href);
+    const v = u.searchParams.get('view') || '';
+    const isExt = EXTERNAL_VIEWS.has(v) || (v === 'results' && u.searchParams.get('kiosk') === '1');
+    if (isExt) {
+      u.searchParams.set('lock', '1');
+    }
+    return u.toString();
+  } catch (_) {
+    return rawUrl;
+  }
+}
+
+function openAdminPinUnlockModal() {
+  const expectedPin = String(store.state?.settings?.adminPin || '').trim();
+  if (!expectedPin) return;
+  openGlobalModal(`
+    <div class="modal-card" style="max-width:380px">
+      <h3>🔒 Lås skærm op</h3>
+      <p class="muted" style="margin:0.25rem 0 0.75rem;font-size:0.88rem">
+        Indtast stævnets Admin-PIN for at vende tilbage til Skærme & Styrepult.
+      </p>
+      <input type="password" inputmode="numeric" maxlength="8" id="pin-unlock-input" placeholder="Indtast PIN" autocomplete="off" style="width:100%;font-size:1.25rem;text-align:center;letter-spacing:0.25em;padding:0.55rem" />
+      <div id="pin-unlock-err" class="text-danger" style="font-size:0.82rem;margin-top:0.4rem;min-height:1.1em"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="btn-pin-cancel">Annuller</button>
+        <button type="button" class="btn btn-primary" id="btn-pin-submit">Lås op</button>
+      </div>
+    </div>
+  `, (root) => {
+    const input = root.querySelector('#pin-unlock-input');
+    const errEl = root.querySelector('#pin-unlock-err');
+    const tryUnlock = () => {
+      const val = String(input?.value || '').trim();
+      if (val === expectedPin) {
+        setLockedSession(null);
+        closeGlobalModal();
+        setRoute('screens');
+      } else {
+        if (errEl) errEl.textContent = 'Forkert PIN-kode. Prøv igen.';
+        if (input) { input.value = ''; input.focus(); }
+      }
+    };
+    root.querySelector('#btn-pin-cancel')?.addEventListener('click', () => closeGlobalModal());
+    root.querySelector('#btn-pin-submit')?.addEventListener('click', tryUnlock);
+    input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
+    setTimeout(() => input?.focus(), 40);
+  });
+}
+
+function enhanceScreensHubLocking(root) {
+  // Opgradér alle "Åbn i nyt vindue"-links og QR-koder med lock=1 (mens "Vis her" forbliver ulåst!)
+  root.querySelectorAll('a[href*="view="]').forEach(a => {
+    const rawHref = a.getAttribute('href');
+    if (rawHref) {
+      a.setAttribute('href', addLockParamToUrl(rawHref));
+    }
+  });
+
+  root.querySelectorAll('img[src*="qrserver"], img[src*="view%3D"], img[src*="view="]').forEach(img => {
+    try {
+      const u = new URL(img.src, window.location.href);
+      const dataParam = u.searchParams.get('data');
+      if (dataParam && dataParam.includes('view=')) {
+        u.searchParams.set('data', addLockParamToUrl(dataParam));
+        img.src = u.toString();
+      }
+    } catch (_) {}
+  });
+
+  root.querySelectorAll('button, [data-copy-url]').forEach(el => {
+    const attr = el.getAttribute('data-copy-url');
+    if (attr && attr.includes('view=')) {
+      el.setAttribute('data-copy-url', addLockParamToUrl(attr));
+    }
+    // Fang klik på "Kopiér link" så den kopierede URL også har lock=1
+    if (el.tagName === 'BUTTON' && /kopi[eé]r link/i.test(el.textContent || '')) {
+      const card = el.closest('.card, .screen-card, div');
+      const linkInCard = card?.querySelector('a[href*="view="]');
+      if (linkInCard && !el.dataset.lockEnhanced) {
+        el.dataset.lockEnhanced = '1';
+        el.addEventListener('click', () => {
+          const lockedUrl = linkInCard.href;
+          if (lockedUrl && navigator.clipboard?.writeText) {
+            setTimeout(() => navigator.clipboard.writeText(lockedUrl).catch(() => {}), 30);
+          }
+        });
+      }
+    }
+  });
+}
+
+function injectAdminPinCard(root) {
+  const currentPin = String(store.state?.settings?.adminPin || '').trim();
+  const host = root.querySelector('.setup-page, .settings-grid') || root;
+  if (!host || host.querySelector('#card-admin-pin-setup')) return;
+
+  const card = document.createElement('div');
+  card.id = 'card-admin-pin-setup';
+  card.className = 'card';
+  card.style.marginTop = '1rem';
+  card.innerHTML = `
+    <div class="card-head-flex">
+      <div>
+        <h3>🔒 Låste skærme & Admin-PIN (valgfrit)</h3>
+        <p class="muted" style="margin:0.2rem 0 0;font-size:0.86rem">
+          Eksterne links & QR-koder fra <strong>Skærme</strong> åbnes automatisk i låst visning uden adgang til Styrepult og arkiv.
+          Sætter du en PIN-kode her, vises en diskret 🔒-knap på låste skærme, så du kan låse op med koden.
+        </p>
+      </div>
+      <span class="meet-status-pill ${currentPin ? 'pill-done' : ''}" style="${currentPin ? '' : 'background:var(--surface-2);color:var(--muted)'}">
+        ${currentPin ? '✓ PIN aktiv' : 'Ingen PIN'}
+      </span>
+    </div>
+    <div class="pin-setup-row mt-sm">
+      <input type="password" inputmode="numeric" maxlength="8" id="inp-setup-admin-pin" value="${escapeHtml(currentPin)}" placeholder="Fx 1234 (lad stå tom for ingen PIN)" style="max-width:260px" />
+      <button type="button" class="btn btn-primary btn-sm" id="btn-save-admin-pin">Gem PIN</button>
+      ${currentPin ? '<button type="button" class="btn btn-outline btn-sm text-danger" id="btn-clear-admin-pin">Fjern PIN</button>' : ''}
+    </div>
+  `;
+  host.appendChild(card);
+
+  card.querySelector('#btn-save-admin-pin')?.addEventListener('click', () => {
+    const val = String(card.querySelector('#inp-setup-admin-pin')?.value || '').trim();
+    store.update(st => {
+      st.settings.adminPin = val;
+    });
+    renderApp(true);
+  });
+
+  card.querySelector('#btn-clear-admin-pin')?.addEventListener('click', () => {
+    store.update(st => {
+      st.settings.adminPin = '';
+    });
+    renderApp(true);
+  });
 }
 
 function escapeHtml(str) {
@@ -170,7 +340,7 @@ function openMeetsManagerModal() {
 
 function renderApp(force = false) {
   applyMeetTheme();
-  const { view, pos, tab, kiosk } = getRoute();
+  const { view, pos, tab, kiosk, locked } = getRoute();
 
   // Opdatér dokumenttitlen så også Weigh-in og eksterne skærme har tydelig titel
   const meetTitle = store.state?.meetName || 'VIH Powerlifting';
@@ -233,7 +403,7 @@ function renderApp(force = false) {
   } else {
     chromeSlot.innerHTML = `
       <div class="floating-screen-controls">
-        ${view === 'projector' ? `
+        ${view === 'projector' && !locked ? `
           ${projMode === 'competition' ? `
             <button class="btn-floating ${store.state.settings?.showWeightClassesOnPublic ? 'btn-floating-toggle' : ''}" id="btn-proj-toggle-wc" title="Slå vægtklasse-opdeling til/fra på projektoren">
               ⚖️ Vægtklasser: ${store.state.settings?.showWeightClassesOnPublic ? 'TIL' : 'FRA'}
@@ -243,7 +413,12 @@ function renderApp(force = false) {
           <button class="btn-floating ${projMode === 'competition' ? 'btn-floating-toggle' : ''}" data-proj-direct="competition">🏋️ Konkurrence</button>
           <button class="btn-floating ${projMode === 'results' ? 'btn-floating-toggle' : ''}" data-proj-direct="results">🏆 Resultater</button>
         ` : ''}
-        <button class="btn-floating" id="btn-back-screens" title="Tilbage til Skærme-oversigten">← Skærme</button>
+        ${!locked
+          ? '<button class="btn-floating" id="btn-back-screens" title="Tilbage til Skærme-oversigten">← Skærme</button>'
+          : (store.state.settings?.adminPin
+              ? '<button class="btn-floating" id="btn-unlock-pin" title="Lås op med Admin-PIN">🔒</button>'
+              : '')
+        }
         <button class="btn-floating" id="btn-fullscreen" title="Fuldskærm">⛶</button>
       </div>
     `;
@@ -279,6 +454,7 @@ function renderApp(force = false) {
   });
 
   chromeSlot.querySelector('#btn-back-screens')?.addEventListener('click', () => setRoute('screens'));
+  chromeSlot.querySelector('#btn-unlock-pin')?.addEventListener('click', () => openAdminPinUnlockModal());
   chromeSlot.querySelector('#btn-fullscreen')?.addEventListener('click', () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen?.().catch(() => {});
@@ -293,8 +469,14 @@ function renderApp(force = false) {
     case 'results': renderResultsView(viewContainer, store, { isExternalScreen }); break;
     case 'stats': renderStatsView(viewContainer, store); break;
     case 'meets': renderMeetsView(viewContainer, store, setRoute); break;
-    case 'screens': renderScreensHubView(viewContainer, store, setRoute); break;
-    case 'setup': renderSetupView(viewContainer, store, { activeTab: tab, onSwitchTab: (nextTab) => setRoute('setup', { tab: nextTab }) }); break;
+    case 'screens':
+      renderScreensHubView(viewContainer, store, setRoute);
+      enhanceScreensHubLocking(viewContainer);
+      break;
+    case 'setup':
+      renderSetupView(viewContainer, store, { activeTab: tab, onSwitchTab: (nextTab) => setRoute('setup', { tab: nextTab }) });
+      if (!tab || tab === 'general') injectAdminPinCard(viewContainer);
+      break;
     case 'projector': renderProjectorView(viewContainer, store); break;
     case 'weighin': renderWeighinView(viewContainer, store); break;
     case 'loader': renderLoaderView(viewContainer, store); break;

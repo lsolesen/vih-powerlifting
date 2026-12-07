@@ -4055,3 +4055,12 @@ kbd { background: var(--subpanel-bg); border: 1px solid var(--border); border-ra
 [data-theme="light"] .backup-hint-warn {
   color: #a16207;
 }
+
+
+/* === v37: Admin-PIN opsætning under Stævneindstillinger === */
+.pin-setup-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}

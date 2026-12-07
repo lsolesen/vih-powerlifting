@@ -106,7 +106,7 @@ export function renderResultsView(container, store, options = {}) {
         name: ol.name,
         bw: Number(ol.bw) || 0
       };
-      if (!ost.isDisqualified && ost.total > 0) {
+      if (!ost.isDisqualified && ost.bestSQ > 0 && ost.bestBP > 0 && ost.bestDL > 0 && ost.total > 0) {
         recordSlotVal(archiveBenchmarks.all[osex], ost.total, baseHolder, true);
         recordSlotVal(archiveBenchmarks.all[osex], ost.points, baseHolder, false);
       }
@@ -158,10 +158,28 @@ export function renderResultsView(container, store, options = {}) {
         primaryDotsPts = cfg.useForecast ? stats.fDlDots : stats.dlDots;
         isBombOutForMode = stats.bombedDL;
       } else {
-        primaryKg = cfg.useForecast ? stats.forecastTotal : stats.total;
-        primarySelectedPts = cfg.useForecast ? stats.forecastPoints : stats.points;
-        primaryDotsPts = cfg.useForecast ? stats.forecastDotsPoints : stats.dotsPoints;
-        isBombOutForMode = stats.isDisqualified;
+        const hasPendingSQ = (lifter.sqStatus || []).includes('pending');
+        const hasPendingBP = (lifter.bpStatus || []).includes('pending');
+        const hasPendingDL = (lifter.dlStatus || []).includes('pending');
+        const anyFinishedLift = (lifter.sqStatus || []).some(st => st === 'good' || st === 'bad')
+          || (lifter.bpStatus || []).some(st => st === 'good' || st === 'bad')
+          || (lifter.dlStatus || []).some(st => st === 'good' || st === 'bad');
+        const missingClosedDisc = (dispSQ <= 0 && !hasPendingSQ)
+          || (dispBP <= 0 && !hasPendingBP)
+          || (dispDL <= 0 && !hasPendingDL);
+        const isDNF = !cfg.useForecast && (stats.isDisqualified || (anyFinishedLift && missingClosedDisc));
+
+        if (isDNF) {
+          primaryKg = 0;
+          primarySelectedPts = 0;
+          primaryDotsPts = 0;
+          isBombOutForMode = true;
+        } else {
+          primaryKg = cfg.useForecast ? stats.forecastTotal : stats.total;
+          primarySelectedPts = cfg.useForecast ? stats.forecastPoints : stats.points;
+          primaryDotsPts = cfg.useForecast ? stats.forecastDotsPoints : stats.dotsPoints;
+          isBombOutForMode = stats.isDisqualified;
+        }
       }
 
       const dispSQPts = cfg.useForecast ? stats.fSqPoints : stats.sqPoints;
@@ -283,7 +301,7 @@ export function renderResultsView(container, store, options = {}) {
   const kgColTitle = discMode === 'all' ? 'Total' : `Bedste ${discMode}`;
 
   const renderRankBadge = (rank, isDisq) => {
-    if (isDisq) return `<span class="res-rank-dq" title="Udgået (3 underkendte forsøg)">DQ</span>`;
+    if (isDisq) return `<span class="res-rank-dq" title="DNF — Ikke gennemført alle 3 discipliner">DNF</span>`;
     if (!rank) return `<span class="muted">—</span>`;
     if (rank === 1) return `<span class="medal-badge medal-gold">🥇 1</span>`;
     if (rank === 2) return `<span class="medal-badge medal-silver">🥈 2</span>`;
@@ -691,7 +709,7 @@ function exportResultsToCSV(meetName, discMode, sections, pointsLabel, includeBW
     for (const it of sec.items) {
       rows.push([
         sec.title,
-        it.isDisqMode ? 'DQ' : (it.rank || '-'),
+        it.isDisqMode ? 'DNF' : (it.rank || '-'),
         it.lifter.name,
         formatSexShort(it.stats.effectiveSex),
         it.stats.age ?? '',

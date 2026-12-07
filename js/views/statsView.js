@@ -102,7 +102,8 @@ function buildArchiveRecords(meets, activeFormulaKey) {
         DL: makeLiftObj('DL', dlVal, stats.dlPoints, stats.dlDots)
       };
 
-      const totalEntry = (!stats.isDisqualified && stats.total > 0) ? {
+      const hasAllThreeLifts = sqVal > 0 && bpVal > 0 && dlVal > 0;
+      const totalEntry = (!stats.isDisqualified && hasAllThreeLifts && stats.total > 0) ? {
         meetId: meet.id,
         meetName,
         shortMeet,
@@ -304,8 +305,8 @@ export function renderStatsView(container, store) {
     const avgPts = mTotRecs.length > 0
       ? mTotRecs.reduce((s, x) => s + x.totalEntry.pts, 0) / mTotRecs.length
       : 0;
-    const avgKg = mRecs.length > 0
-      ? mRecs.reduce((s, x) => s + x.liftSumKg, 0) / mRecs.length
+    const avgKg = mTotRecs.length > 0
+      ? mTotRecs.reduce((s, x) => s + x.totalEntry.kg, 0) / mTotRecs.length
       : 0;
     const sumKg = mRecs.reduce((s, x) => s + x.liftSumKg, 0);
 
