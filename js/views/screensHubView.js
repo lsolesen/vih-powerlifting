@@ -37,7 +37,7 @@ export function renderScreensHubView(container, store, onOpenSameTab) {
   const baseUrl = `${window.location.origin}${window.location.pathname}`;
 
   const buildUrl = (paramsObj) => {
-    const p = new URLSearchParams(paramsObj);
+    const p = new URLSearchParams({ ...paramsObj, lock: '1' });
     if (s.cloud.enabled && s.cloud.databaseUrl) {
       p.set('db', s.cloud.databaseUrl);
       p.set('room', s.cloud.roomCode);
@@ -124,7 +124,7 @@ export function renderScreensHubView(container, store, onOpenSameTab) {
         <div>
           <h2>Eksterne Skærme & iPads</h2>
           <p class="muted">
-            <strong>Klik direkte på en QR-kode</strong> (eller <em>Kopiér link</em>) for at kopiere det fulde link inkl. sikkerhedstoken — perfekt til projektoren eller lokal test i et andet vindue.
+            <strong>Klik direkte på en QR-kode</strong> (eller <em>Kopiér link</em>) for at kopiere det fulde link inkl. låst visning — perfekt til projektoren eller iPads.
             ${s.cloud.enabled
               ? `<span class="text-success"><strong> • Cloud Sync aktiv (${s.cloud.roomCode})</strong></span>`
               : `<span class="text-warning"><strong> • Kører lokalt (Slå Firebase til under Indstillinger når fysiske iPads/projektor-PC skal kobles på)</strong></span>`
@@ -178,7 +178,6 @@ export function renderScreensHubView(container, store, onOpenSameTab) {
     </div>
   `;
 
-  // Klik direkte på selve QR-koden kopierer linket med tydelig grøn kvittering!
   container.querySelectorAll('[data-copy-url]').forEach(qrBtn => {
     qrBtn.addEventListener('click', async () => {
       const url = qrBtn.dataset.copyUrl;
@@ -206,7 +205,6 @@ export function renderScreensHubView(container, store, onOpenSameTab) {
     });
   });
 
-  // Dedikeret "📋 Kopiér link"-knap under hvert kort (især nemt til projektor-computeren)
   container.querySelectorAll('[data-copy-btn]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const url = btn.dataset.copyBtn;
@@ -233,7 +231,7 @@ export function renderScreensHubView(container, store, onOpenSameTab) {
   container.querySelectorAll('[data-open-here]').forEach(btn => {
     btn.addEventListener('click', () => {
       const [view, pos] = btn.dataset.openHere.split(':');
-      onOpenSameTab(view, pos ? { pos } : (view === "results" ? { kiosk: "1" } : {}));
+      onOpenSameTab(view, pos ? { pos } : (view === 'results' ? { kiosk: '1' } : {}));
     });
   });
 }
